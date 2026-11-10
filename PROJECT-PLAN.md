@@ -4,7 +4,7 @@
 ## Product
 **NoteWise — A Living Project Workspace.** Users create Projects, capture free-form notes/ideas/references over time, optionally suggest or lock a Type, receive AI suggestions for Type + Topic, review each proposal before adding it as an accepted Record, search/edit Records and manually re-evaluate unknown types/topics using newer same-Project context.
 
-**Source of truth:** `docs/PRODUCT-SPEC.md`, `docs/ARCHITECTURE.md`, `docs/UI-FLOWS.md`, and the current GitHub Issues. No RAG, PDF upload, study-question generator, summarization workflow, autonomous updates or cross-project retrieval in MVP.
+**Source of truth:** `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/UI-FLOWS.md`, and the current GitHub Issues. No RAG, PDF upload, study-question generator, summarization workflow, autonomous updates or cross-project retrieval in MVP.
 
 ## Technology
 Next.js + TypeScript + Tailwind CSS; Next.js Route Handlers; Supabase Auth (JWT) + PostgreSQL with RLS; server-only LLM provider; Vitest and Playwright; GitHub Actions multi-stage PR CI/security checks; Vercel previews and production; OpenAPI documentation. Test AI against a mock provider; real API requires configured secret.
