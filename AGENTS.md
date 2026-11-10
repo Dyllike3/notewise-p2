@@ -2,7 +2,7 @@
 > This shared file is a draft pending review and substantive edits by both partners. Do not count its AI-generated content as an individual's coding contribution.
 
 ## Authoritative scope
-Read `docs/PRODUCT-SPEC.md`, `docs/ARCHITECTURE.md`, `docs/UI-FLOWS.md`, `PROJECT-PLAN.md`, and the assigned GitHub Issue before any implementation. The product is now a **Living Project Workspace** — NOT the earlier general Notes Summarizer. Do not implement the old Note Summary / Practice Questions, RAG or PDF backlog.
+Read `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/UI-FLOWS.md`, `PROJECT-PLAN.md`, and the assigned GitHub Issue before any implementation. The product is now a **Living Project Workspace** — NOT the earlier general Notes Summarizer. Do not implement the old Note Summary / Practice Questions, RAG or PDF backlog.
 
 ## Architecture
 - Next.js App Router, React, TypeScript strict, Tailwind.
