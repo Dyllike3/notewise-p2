@@ -1,64 +1,66 @@
-# NoteWise P2 — Shared AI Engineering Rules (DRAFT)
+# NoteWise P2 — AI IDE Agent Rules (Proposed, 2026-11-10)
+> This shared file is a draft pending review and substantive edits by both partners. Do not count its AI-generated content as an individual's coding contribution.
 
-> Requires both partners' review and approval. This is an initial planning proposal, not proof of joint approval.
+## Authoritative scope
+Read `docs/PRODUCT-SPEC.md`, `docs/ARCHITECTURE.md`, `docs/UI-FLOWS.md`, `PROJECT-PLAN.md`, and the assigned GitHub Issue before any implementation. The product is now a **Living Project Workspace** — NOT the earlier general Notes Summarizer. Do not implement the old Note Summary / Practice Questions, RAG or PDF backlog.
 
-## Product scope
-Build an authenticated, deployable study notes app with courses, notes CRUD, dashboard, keyword search, reliable autosave, AI summary of a selected note, AI practice questions and visible AI error handling. Authentication is required by the course rubric. No PDF ingestion, RAG, vector search, admin roles, or social features unless the team and instructor explicitly revise scope.
-Source of truth: course rubric, GitHub Issues and PROJECT-PLAN.md. Do not expand requirements silently.
+## Architecture
+- Next.js App Router, React, TypeScript strict, Tailwind.
+- Next.js Route Handlers with documented authenticated REST endpoints.
+- Supabase PostgreSQL + Auth JWT, with reproducible migrations and tested RLS owner isolation.
+- One server-only LLM adapter, schema validation and mocked CI tests.
+- Vitest unit/integration, Playwright browser E2E, GitHub Actions PR CI, Vercel preview/prod.
+- Keep UI, domain logic, authorization, data access, and AI adapter separate. Avoid unnecessary frameworks.
 
-## Stack
-- Next.js App Router, React, TypeScript strict, Tailwind CSS.
-- Next.js Route Handlers providing documented REST API with OpenAPI/Swagger.
-- PostgreSQL (Supabase) with migrations, owner-scoped records, server-side authorization and RLS.
-- JWT-based Supabase Auth, subject to team confirmation; protect private routes.
-- A single external AI API called from server code, never from browser.
-- Vitest unit/integration tests, Playwright E2E, GitHub Actions CI, Vercel previews/production.
-- Prefer simple libraries and pinned dependencies. Do not add an ORM or paid service without discussion.
+## Core data semantics
+- Project holds immutable original Captures and accepted editable Records.
+- A Capture is persisted BEFORE sending it to AI. If AI fails, the Capture remains and can retry or become a manual Record.
+- Type enum: idea, question, decision, task, reference, unsorted.
+- Topic is independent optional plain text; null means Unknown Topic. Example: Reference + Unknown Topic.
+- Hint mode: auto, prefer, locked. A preferred Type is advisory; if locked, keep that Type as one suggested Record and never AI-override it.
+- AI organization returns 0–6 suggestions; zero is valid. Never invent categories to make output nonempty.
+- All suggestions need source excerpts grounded in original Capture; validation rejects or flags unsupported claims.
+- Accepted Records require explicit user review. Users can edit Type/Topic/title/body or reject suggestions. AI cannot mutate accepted Records directly.
+- Decision requires explicit decision language plus human confirmation; tentative `maybe` is Idea.
+- Manual Re-evaluate only for unresolved Type or Topic. Use up to 8 recent accepted same-owner same-Project records; return suggestion or no_change. Never auto-apply; preserve locked Type and original Capture.
 
-## Work on an Issue, not the whole application
-- Every feature starts with a GitHub Issue, acceptance criteria, dependencies and Story Points.
-- Branch from updated main: feature/issue-<number>-short-description.
-- Aim for one substantive, scoped PR per Issue; link it with Closes #<number>.
-- Both partners commit only work they actually contribute under their own identities.
-- Each partner performs at least five genuine formal GitHub PR reviews of the other partner's work.
-- Both partners must substantively maintain this file over the project.
-- Never fabricate commits, reviews, standups, tests or other evidence.
-- AI agents must not push, approve, merge or change repository settings without explicit authorization. Never push directly to main.
+## TDD and engineering evidence
+1. Work only on assigned Issue and agreed contract.
+2. Create branch from current main `feature/issue-<n>-slug`.
+3. Write the relevant behavior tests first; run them and confirm expected RED failure. Commit RED *before* implementation.
+4. Implement smallest working solution. Run tests; commit GREEN. Refactor separately if meaningful.
+5. Run and report actual lint, typecheck, unit, integration, relevant E2E, build and security output; disclose anything unrun.
+6. Open scoped PR linking `Closes #n`. Other partner submits genuine formal review. Respond to requested changes; merge only after CI green.
+7. Do not push directly to main, auto-merge, approve own PR, fabricate reviews or standups, or commit on behalf of partner.
+8. Do not push or alter remote settings without explicit owner approval for that action.
 
-## TDD — Red / Green / Refactor
-1. Read the acceptance criteria; write focused tests before feature implementation.
-2. Run and confirm tests fail due to missing behavior. Commit failing tests on the feature branch as RED.
-3. Implement the minimum behavior to pass tests. Run them; commit GREEN.
-4. Refactor without breaking tests. Add a separate commit if substantive.
-5. Verify unit, integration and relevant E2E tests. Report commands and actual outputs.
-6. PR CI must pass before merge, even though an earlier RED commit was intentionally failing.
-Do not invent a RED test after the code is already written.
+## Security
+- Every backend operation checks identity/ownership; test two-user isolation, including AI context and retrieval.
+- Never expose AI keys/service role keys, use NEXT_PUBLIC_ for secrets, log user private content, or commit .env.
+- Enforce input length, output schema, rate/cost limits. Untrusted text and AI output are never executed or rendered as raw HTML.
+- RLS is defense in depth, not substitute for checking identity server-side. Avoid mass-assignment.
+- CI test/preview database separate from production; deterministic provider mocks rather than paid AI calls.
+- Handle duplicate submissions, network errors, out-of-order results and recoverable drafts.
 
-## Security, correctness and UX
-- All Notes and Courses API calls must check session and ownership server-side; test cross-user isolation.
-- Migrations are reproducible; RLS should enforce owner isolation.
-- Keep keys and secrets in server environment; never commit real .env files or expose privileged keys in NEXT_PUBLIC_*.
-- Validate bounds of inputs and AI output; include server-side rate/cost protections for AI.
-- Mock external AI calls in automated tests. Never call paid APIs in CI.
-- Autosave must show accurate Dirty/Saving/Saved/Error states and avoid stale responses overwriting newer data.
-- UI must be mobile-responsive and keyboard-accessible, with validation, loading, empty and error feedback.
-- Do not inject untrusted note or AI content as raw HTML.
-- Tests use isolated non-production data and never modify production resources.
+## UX
+- User can see Capture submission, organizing, review-ready, applying, saved, error/retry states.
+- Type Hint and locked mode are explicit and accessible; each suggestion has its own Accept/Edit/Reject controls.
+- Do not silently discard original input or claim proposals were already saved.
+- Make mobile responsive, keyboard accessible, error text and loading state clear.
 
-## CI/CD and PR reviews
-- On every PR run lint, typecheck, unit/integration tests, E2E smoke tests, build and available security scans.
-- Deploy PR previews and production after reviewed merge; separate Preview vs Production environment settings.
-- PR body: Issue link, summary, RED/GREEN commit references, actual test results, preview link, UI evidence if relevant, security considerations.
-- Reviewer must inspect changes and submit a real GitHub review; author cannot self-approve. Resolve comments before merging.
+## Agile and deadline
+- Two milestones with >=5 Issues each, estimates, acceptance criteria, 3 real standup updates from EACH partner per Sprint, partner-reviewed PRs (>=5 per person), sprint retrospectives, real contributions log.
+- Primary harness: Antigravity as required by rubric; Codex only if instructor permits.
+- Friday 2026-11-13: working deployed Full Stack app, security and CI, OpenAPI, architecture and schema diagrams, README/setup guide, 10-minute demo and separate 300-word personal reflections.
+- Prioritize working main flow before stretch features. On blockers, report rather than claim success.
 
-## Harness and Agile
-- Antigravity is the primary IDE AI harness as stated in rubric; supplemental Codex use only if course permits.
-- Agents may assist with code and tests but cannot simulate partner interaction.
-- Two Sprint milestones with at least five issues each, estimates, acceptance criteria, real planning and three standup updates from EACH partner per Sprint.
-- At Sprint end, complete review, retrospective with partner feedback, and truthful contribution log.
-- Keep production URL, OpenAPI docs, schema/architecture diagrams, setup guide, demo and individual reflections on the final deliverables list.
-
-## Clarifications required before implementation
-- Confirm both partners' GitHub handles and final ownership of tasks.
-- Confirm Supabase, Vercel and AI provider choice and any course restrictions.
-- Confirm Sprint dates and instructor access to the private repo.
+## Required test scenarios
+- `Maybe use PostgreSQL` => Idea, not Decision.
+- `We decided to use PostgreSQL` => Decision suggestion requiring approval.
+- Only Ideas => no synthetic Tasks/Questions.
+- Mixed un-locked input => split into grounded suggestions.
+- Locked Idea containing mixed content => one locked Idea; no fabricated Task.
+- Lecture Note with unknown topic => Reference + Unknown Topic, not necessarily Unsorted.
+- New same-project context can yield a manual Re-evaluate Topic proposal, but never auto-write.
+- Unauthorized user cannot access other owner's Projects/Captures/Records/AI context.
+- AI failure saves raw Capture; failed approval does not show false success.
