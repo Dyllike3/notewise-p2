@@ -1,45 +1,59 @@
-# NoteWise P2 — Project Plan (DRAFT)
+# NoteWise P2 — 3-Day Delivery Plan
+**Design freeze:** Tuesday 2026-11-10. **Submission:** Friday 2026-11-13. **Status:** planning proposal until both partners review.
 
-## Goal
-Deliver a full-stack Next.js + PostgreSQL application with authenticated accounts, notes CRUD, course folders, keyword search, autosave, AI summaries, and AI practice questions. Two students develop on separate computers in a shared GitHub repository.
+## Product
+**NoteWise — A Living Project Workspace.** Users create Projects, capture free-form notes/ideas/references over time, optionally suggest or lock a Type, receive AI suggestions for Type + Topic, review each proposal before adding it as an accepted Record, search/edit Records and manually re-evaluate unknown types/topics using newer same-Project context.
 
-## Proposed architecture
-Frontend: Next.js / React / TypeScript / Tailwind. Backend: Next.js Route Handlers with REST API and OpenAPI. Database: Supabase PostgreSQL, migrations and owner-scoped records. Authentication: Supabase Auth JWT. AI: server-side provider API for selected Note only. Testing: Vitest and Playwright. Delivery: GitHub Actions + Vercel previews and production, with isolated environments.
+**Source of truth:** `docs/PRODUCT-SPEC.md`, `docs/ARCHITECTURE.md`, `docs/UI-FLOWS.md`, and the current GitHub Issues. No RAG, PDF upload, study-question generator, summarization workflow, autonomous updates or cross-project retrieval in MVP.
 
-## User Stories
-1. Create, edit and delete Notes.
-2. Organize Notes into Course folders.
-3. View Notes on Dashboard.
-4. Search Notes by keyword.
-5. Auto-save so work survives refresh.
-6. Generate a summary of a selected Note.
-7. Generate practice questions from a selected Note.
-8. Clearly show error when AI fails.
-9. Sign up, sign in and sign out securely (added to satisfy rubric).
+## Technology
+Next.js + TypeScript + Tailwind CSS; Next.js Route Handlers; Supabase Auth (JWT) + PostgreSQL with RLS; server-only LLM provider; Vitest and Playwright; GitHub Actions multi-stage PR CI/security checks; Vercel previews and production; OpenAPI documentation. Test AI against a mock provider; real API requires configured secret.
 
-## Sprint 1 — Core Full-Stack App
-- #1 (A, 3 SP) Project scaffold, AGENTS.md and base CI
-- #2 (B, 5 SP) PostgreSQL schema, migrations, ownership
-- #3 (A, 5 SP) JWT authentication, protected routes
-- #4 (B, 5 SP) Notes CRUD REST API
-- #5 (A, 5 SP) Dashboard and editor UI
-- #6 (B, 3 SP) Course folders
-Sprint 1 exit: logged-in user can create a course and notes, edit/delete, refresh and recover persisted state. Tests green.
+## Sprints and Issue owners (proposed, both partners must confirm)
+| Sprint 1 — Core Workspace | Owner | Estimate |
+|---|---|---|
+| #1 Bootstrap app, rules, PR CI | A | 3 SP |
+| #2 Postgres, ownership, project APIs | B | 5 SP |
+| #3 JWT auth and protected routes | A | 5 SP |
+| #4 Capture and AI organize endpoint | B | 5 SP |
+| #5 Projects/workspace/capture UI | A | 5 SP |
+| #6 Review Before Save / accepted records | B | 5 SP |
 
-## Sprint 2 — AI & Release
-- #7 (A, 3 SP) Keyword search
-- #8 (B, 5 SP) Auto-save state management
-- #9 (A, 5 SP) AI summary from selected Note
-- #10 (B, 5 SP) Practice questions + AI error handling
-- #11 (A, 5 SP) OpenAPI and security scanning
-- #12 (B, 5 SP) E2E regression, documentation and deployment
-Sprint 2 exit: all user stories and rubric functional/technical requirements demonstrably complete at tested production URL.
+**Sprint 1 exit:** two users have isolated accounts; owner can create a Project, submit a Capture, receive AI suggestions (or mock in automated tests), review/edit/accept Records, and refresh to persistent data.
 
-## Pair PR target
-12 substantive issue branches and PRs; each student is proposed owner for six and reviewer for the other's six. Each PR includes authentic RED test commit before implementation, GREEN commit, actual CI results and formal partner review. No unreviewed direct main pushes.
+| Sprint 2 — Context & Release | Owner | Estimate |
+|---|---|---|
+| #7 Search, filters and editing | A | 3 SP |
+| #8 State machine and error recovery | B | 5 SP |
+| #9 Manual context-aware re-evaluation | A | 5 SP |
+| #10 Classification grounding and safety tests | B | 5 SP |
+| #11 OpenAPI, CI security and deployment | A | 5 SP |
+| #12 Full E2E, docs, production and submission | B | 5 SP |
 
-## Agile evidence
-Each Sprint: joint planning; six Issues with acceptance criteria and Story Points; at least three standup reports from EACH student; review; retrospective with partner feedback and contribution log. Final documentation: README, OpenAPI, architecture and database diagrams, setup/deployment guide, demo video, and two separately authored 300-word reflections.
+**Sprint 2 exit:** deployed user journey: login → Project → Capture → AI Organize → Review Before Save → Search → Re-evaluate, with tests and documentation.
 
-## Open decisions
-Student B's GitHub handle and exact role split, actual Sprint dates, AI provider, Auth/DB hosting, instructor access to private repo. All items are proposed, not falsely approved.
+## Short-horizon schedule
+**Tuesday 11/10:** Jointly agree spec, divide work, confirm services & credentials. Create branches/first RED tests; finish Auth/DB scaffolding or identify blockers. Do not use production keys in shared chat.
+**Wednesday 11/11:** Integrate Project CRUD, Capture, AI structured output, Workspace UI and Review flow; PR + peer review as each issue closes.
+**Thursday 11/12:** Re-evaluate, search, robustness, OpenAPI, PR preview, security scans, complete regression and deployment; write missing sprint records honestly.
+**Friday 11/13:** Freeze features. Test production URL in two accounts, rehearse/record ten-minute demo, finish contribution log and each independently authored 300-word reflection, submit one group artifact + individual reflections as directed.
+
+## Parallel work & PR discipline
+Two computers, one repo. A and B make independent branches from fresh main, coordinate contracts before coding. For each Issue: RED test commit → GREEN implementation commit → refactor/verify → PR → real partner review → CI green → merge. Aim for 6 reviewed PRs per partner, exceeding minimum 5, but prioritize actual ownership and course rule compliance. Never retroactively manufacture TDD evidence.
+Do not merge a PR with broken CI or claim unrun tests. If blocked, record blocker and re-scope with instructor rather than falsely marking complete.
+
+## Rubric evidence
+- Two documented GitHub Milestones with >=5 Issues each (manual setup if not yet created); GitHub Project board status.
+- Joint planning, >=3 standup records from EACH partner in EACH Sprint, and each retrospective with real partner feedback.
+- Both partners maintain AGENTS.md, contribute meaningful commits and submit >=5 real GitHub code reviews each.
+- Frontend/backend/Postgres/JWT auth, 3+ distinct capabilities (Projects, Capture/Organize, Reviewed Records/Re-evaluate), complex review state machine.
+- Public documented REST API (authenticated endpoints are still publicly documented), UI/UX, unit/integration/E2E, failing test commit prior to implementation, CI on PR, security scan, PR preview, production deployment, env isolation.
+- README, OpenAPI, architecture and schema diagrams, setup/deployment guide, 10-minute demo, contribution log, independently authored reflections.
+
+## Highest risks
+1. Postgres Auth/RLS setup. Validate a two-user isolation smoke test early.
+2. AI access/key/structured output. Use robust mocked contract in tests and server-side validation; real AI path must work in deployed demo.
+3. CI preview/deployment. Enable at start rather than last day.
+4. Dependency sequencing. Stabilize interface contracts before parallel API/UI work.
+
+**Do not claim completion based on written plan.**
