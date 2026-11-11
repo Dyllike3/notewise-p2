@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: Inter, "Segoe UI", sans-serif;
+  --font-serif: "Source Serif 4", Georgia, serif;
+}
+
+body {
+  background: #f8f8f4;
+  color: #20352c;
+  font-family: var(--font-sans);
+}
+
+.workspace-width {
+  width: min(64rem, calc(100% - 3rem));
+  margin-inline: auto;
+}
+
+.folder-icon {
+  position: relative;
+  width: 3.25rem;
+  height: 2.25rem;
+  border: 1px solid #829a89;
+  border-radius: 0 0.35rem 0.35rem 0.35rem;
+  background: #e3ede4;
+}
+
+.folder-icon::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: -1px;
+  width: 45%;
+  height: 0.4rem;
+  border: 1px solid #829a89;
+  border-bottom: 0;
+  border-radius: 0.2rem 0.3rem 0 0;
+  background: #e3ede4;
+}
