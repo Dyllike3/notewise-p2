@@ -94,6 +94,15 @@ export function encodeCursor(owner: string, last: Position) {
   return Buffer.from(JSON.stringify(["projects", owner, last.createdAt, last.id])).toString("base64url");
 }
 
+function validTimestamp(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z$/.test(value) ||
+      value.startsWith("0000")) return false;
+  const date = new Date(value);
+  // Date normalizes February 31 and 24:00. PostgreSQL must never receive a
+  // normalized or out-of-range cursor supplied by a caller.
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 19) === value.slice(0, 19);
+}
+
 export function pageOptions(request: Request, owner: string) {
   const query = queryParams(request, ["limit", "cursor"]);
   const rawLimit = query.get("limit") ?? "25";
@@ -102,12 +111,13 @@ export function pageOptions(request: Request, owner: string) {
   const cursor = query.get("cursor");
   if (cursor === null) return { limit };
   if (cursor.length > 512 || !/^[\w-]+$/.test(cursor)) invalid("Invalid project cursor.", "cursor");
-  let value;
-  try { value = JSON.parse(Buffer.from(cursor, "base64url").toString()); } catch { invalid("Invalid project cursor.", "cursor"); }
+  const bytes = Buffer.from(cursor, "base64url");
+  if (bytes.toString("base64url") !== cursor) invalid("Invalid project cursor.", "cursor");
+  let value: unknown;
+  try { value = JSON.parse(bytes.toString()); } catch { invalid("Invalid project cursor.", "cursor"); }
   if (!Array.isArray(value) || value.length !== 4 || value[0] !== "projects" || value[1] !== owner ||
-      typeof value[2] !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z$/.test(value[2]) ||
-      !Number.isFinite(Date.parse(value[2])) || typeof value[3] !== "string" || !uuid.test(value[3])) {
+      !validTimestamp(value[2]) || typeof value[3] !== "string" || !uuid.test(value[3])) {
     invalid("Invalid project cursor.", "cursor");
   }
-  return { limit, after: { createdAt: value[2] as string, id: value[3] as string } };
+  return { limit, after: { createdAt: value[2], id: value[3] } };
 }
