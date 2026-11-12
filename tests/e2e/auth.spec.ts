@@ -1,5 +1,7 @@
+import { combineChunks, createChunks } from "@supabase/ssr";
 import { randomUUID } from "node:crypto";
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext } from "@playwright/test";
+import { createLocalTestUser, signIn, freshCredentials, localTestAuth } from "../fixtures/authenticated";
 import type { Project } from "../../src/types/api";
 
 const workspacePath = "/projects/00000000-0000-4000-8000-000000000001";
@@ -10,6 +12,7 @@ async function expectLoginRedirect(request: APIRequestContext, path: string, coo
     headers: cookie ? { cookie } : {},
   });
   expect([302, 303, 307, 308], `First HTTP response for ${path} was ${response.status()}`).toContain(response.status());
+  expect(response.headers()["cache-control"]).toContain("no-store");
   const location = response.headers().location;
   expect(location).toBeTruthy();
   const destination = new URL(location, response.url());
@@ -67,29 +70,6 @@ test("offers an accessible signup action on the login page", async ({ page }) =>
   await expect(action).toBeFocused();
 });
 
-// Integration fixture for a disposable local Supabase Auth instance with
-// email confirmations disabled. Each run uses new users and public API access.
-async function createLocalTestUser(request: APIRequestContext) {
-  const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321");
-  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) || !publishableKey) {
-    throw new Error("Account-switch testing requires local test Supabase and its publishable key.");
-  }
-  const credentials = { email: `issue3-${randomUUID()}@example.test`, password: randomUUID() + "aA1!" };
-  const response = await request.post(new URL("/auth/v1/signup", url).href, {
-    data: credentials, headers: { apikey: publishableKey }, maxRedirects: 0,
-  });
-  expect(response.ok(), `Local test signup returned ${response.status()}`).toBe(true);
-  return credentials;
-}
-
-async function signIn(page: Page, credentials: { email: string; password: string }) {
-  await page.getByRole("textbox", { name: /email/i }).fill(credentials.email);
-  await page.getByLabel(/^password$/i).fill(credentials.password);
-  await page.getByRole("button", { name: /^sign in$/i }).click();
-  await expect(page).toHaveURL(/\/projects$/);
-}
-
 test("sign-out denies the previous workspace and a second user in the same tab starts isolated", async ({ page }) => {
   await page.goto("/login");
   await expect(page.getByRole("button", { name: /^sign in$/i })).toBeVisible();
@@ -136,4 +116,51 @@ test("sign-out denies the previous workspace and a second user in the same tab s
   await expect(editor).toHaveValue("");
   await page.getByRole("tab", { name: /capture history/i }).click();
   await expect(page.getByRole("tabpanel")).toContainText(/no captures yet/i);
+});
+
+test("invalid credentials leave the workspace protected and show an accessible error", async ({ page }) => {
+  localTestAuth();
+  const unknown = freshCredentials();
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(unknown.email);
+  await page.getByLabel("Password", { exact: true }).fill(unknown.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(/unable to sign in/i);
+  await expectLoginRedirect(page.request, "/projects");
+});
+
+test("signs up through the UI and refreshes a real local session across requests", async ({ page, context }) => {
+  const { url } = localTestAuth();
+  const account = freshCredentials();
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Sign up" }).click();
+  await page.getByLabel("Email").fill(account.email);
+  await page.getByLabel("Password", { exact: true }).fill(account.password);
+  await page.getByRole("button", { name: "Sign up" }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+
+  // Advance the SDK's refresh schedule. Both tokens still come from GoTrue.
+  const key = "sb-" + url.hostname.split(".")[0] + "-auth-token";
+  const origin = new URL(page.url()).origin;
+  const cookies = await context.cookies(origin);
+  const encoded = await combineChunks(key, name => cookies.find(c => c.name === name)?.value);
+  expect(encoded?.startsWith("base64-")).toBe(true);
+  const session = JSON.parse(Buffer.from(encoded!.slice(7), "base64url").toString());
+  session.expires_at = 1;
+  const chunks = createChunks(key, "base64-" + Buffer.from(JSON.stringify(session)).toString("base64url"));
+  const original = cookies.find(c => c.name === key || c.name === key + ".0")!;
+  for (const item of cookies.filter(c => c.name === key || c.name.startsWith(key + "."))) {
+    await context.clearCookies({ name: item.name, domain: item.domain, path: item.path });
+  }
+  await context.addCookies(chunks.map(chunk => ({ ...original, ...chunk })));
+  const response = await page.goto("/projects");
+  await expect(page.getByRole("heading", { name: "Projects Dashboard" })).toBeVisible();
+  expect(response?.headers()["cache-control"]).toContain("no-store");
+  const after = await context.cookies(origin);
+  const renewed = await combineChunks(key, name => after.find(c => c.name === name)?.value);
+  const refreshed = JSON.parse(Buffer.from(renewed!.slice(7), "base64url").toString());
+  expect(refreshed.expires_at).toBeGreaterThan(Date.now() / 1000);
+  expect(refreshed.refresh_token !== session.refresh_token).toBe(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Projects Dashboard" })).toBeVisible();
 });

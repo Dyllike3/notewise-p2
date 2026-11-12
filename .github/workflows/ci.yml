@@ -8,7 +8,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -32,4 +32,12 @@ jobs:
       - run: npm run test:unit
       - run: npm run build
       - run: npx playwright install --with-deps chromium
+      - name: Start disposable Supabase Auth for browser tests
+        run: |
+          npx --yes supabase@3.1.0 start --workdir tests/fixtures -x studio,storage-api,imgproxy,realtime,postgrest,postgres-meta,mailpit,edge-runtime,logflare,vector,supavisor > /dev/null
+          status=$(npx --yes supabase@3.1.0 status --workdir tests/fixtures -o json)
+          key=$(jq -er '.PUBLISHABLE_KEY // .ANON_KEY' <<< "$status")
+          echo "::add-mask::$key"
+          echo "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$key" >> "$GITHUB_ENV"
       - run: npm run test:e2e

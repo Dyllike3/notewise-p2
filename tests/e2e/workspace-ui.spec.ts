@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "../fixtures/authenticated";
 
 // Playwright gives each test a fresh browser context. Set up projects through
 // the UI so these journeys do not depend on the mock adapter's storage format.

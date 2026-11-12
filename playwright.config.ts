@@ -2,6 +2,11 @@ import { defineConfig } from "@playwright/test";
 
 const baseURL = "http://127.0.0.1:3100";
 
+const authUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+if (authUrl && !["127.0.0.1", "localhost", "[::1]"].includes(new URL(authUrl).hostname)) {
+  throw new Error("Use a disposable local Supabase instance for browser tests.");
+}
+
 export default defineConfig({
   testDir: "./tests/e2e",
   forbidOnly: !!process.env.CI,
@@ -12,6 +17,11 @@ export default defineConfig({
   ],
   webServer: {
     command: "npm run start -- --hostname 127.0.0.1 --port 3100",
-    url: baseURL + "/projects",
+    // Override .env.local for the test server, including when no local service is configured.
+    env: {
+      NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "",
+    },
+    url: baseURL + "/login",
   },
 });

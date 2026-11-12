@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../fixtures/authenticated";
 
 test("opens the Projects Dashboard and fits the viewport", async ({ page }) => {
   await page.goto("/");

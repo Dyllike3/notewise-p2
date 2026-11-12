@@ -1,12 +1,13 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { workspaceClient } from "../api/workspace-client";
+import { useWorkspaceClient } from "./workspace-context";
 import type { CreateCaptureRequest, HintMode, RecordType } from "../types/api";
 import { errorMessage } from "./workspace-data";
 import { hintLabels, typeLabels } from "../workspace-fields";
 
 export default function QuickCapture({ projectId, onAdded }: { projectId: string; onAdded: () => void }) {
+  const workspaceClient = useWorkspaceClient();
   const [rawText, setRawText] = useState("");
   const [mode, setMode] = useState<HintMode>("auto");
   const [type, setType] = useState<RecordType | "">("");
