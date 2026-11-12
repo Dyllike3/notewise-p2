@@ -90,7 +90,7 @@ test("sign-out denies the previous workspace and a second user in the same tab s
   await page.getByRole("textbox", { name: "Project name", exact: true }).fill("Alice project");
   await page.getByRole("button", { name: "Create project", exact: true }).click();
   await page.getByRole("link", { name: "Alice project", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Alice project" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Alice project", exact: true })).toBeVisible();
   const aliceWorkspace = new URL(page.url()).pathname;
   const editor = page.getByRole("textbox", { name: /capture text/i });
   await editor.fill("Alice private capture");
@@ -106,7 +106,7 @@ test("sign-out denies the previous workspace and a second user in the same tab s
   await expect(page.getByRole("link", { name: "Alice project", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: anonymous.name, exact: true })).toHaveCount(0);
   await page.goto(aliceWorkspace);
-  await expect(page.getByRole("alert")).toContainText(/project not found/i);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Project not found.");
   await expect(page.getByText("Alice private capture", { exact: true })).toHaveCount(0);
   await expect(editor).toHaveCount(0);
   await page.goto("/projects");
@@ -125,7 +125,7 @@ test("invalid credentials leave the workspace protected and show an accessible e
   await page.getByLabel("Email").fill(unknown.email);
   await page.getByLabel("Password", { exact: true }).fill(unknown.password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText(/unable to sign in/i);
+  await expect(page.locator("form").getByRole("alert")).toContainText(/unable to sign in/i);
   await expectLoginRedirect(page.request, "/projects");
 });
 
