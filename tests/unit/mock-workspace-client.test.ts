@@ -4,6 +4,15 @@ import type { CreateCaptureRequest } from "../../src/types/api";
 
 beforeEach(() => window.sessionStorage.clear());
 
+it("rejects blank and over-limit search and topic filters", () => {
+  const path = project("Notes");
+  for (const query of [{ q: "  " }, { q: "a".repeat(201) }, { topic: " " }, { topic: "a".repeat(121) }]) {
+    expect(() => client.listRecords({ path, query })).toThrow(
+      expect.objectContaining({ error: expect.objectContaining({ code: "validationError" }) }),
+    );
+  }
+});
+
 function project(name: string) {
   return { projectId: client.createProject({ body: { name } }).data.id };
 }

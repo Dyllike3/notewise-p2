@@ -72,7 +72,7 @@ export default function ProjectWorkspace({ projectId }: { projectId: string }) {
       <h1>{project?.name ?? "Project workspace"}</h1>
       {projects.state === "loading" && <p role="status">Loading project…</p>}
       {projects.state === "error" && <><p role="alert">{projects.message}</p><button onClick={() => setRevision(n => n + 1)}>Retry</button></>}
-      {projects.state === "ready" && !project && <p role="alert">Project not found in this tab.</p>}
+      {projects.state === "ready" && !project && <p role="alert">Project not found.</p>}
       {project && <>
         {project.description && <p className="description">{project.description}</p>}
         <div className="workspace-grid">

@@ -31,21 +31,27 @@ export function listProjects() {
   return allPages(cursor => workspaceClient.listProjects({ query: { cursor } }));
 }
 
-type Load<T> = { state: "loading" } | { state: "ready"; data: T } | { state: "error"; message: string };
+type Load<T> = { state: "loading"; data?: T } | { state: "ready"; data: T } | { state: "error"; message: string; data?: T };
 
 export function useWorkspaceData<T>(load: () => Result<T>, revision: number): Load<T> {
-  const [result, setResult] = useState<Load<T>>({ state: "loading" });
+  const [result, setResult] = useState<Load<T> & { source?: typeof load }>({ state: "loading" });
   useEffect(() => {
     let current = true;
     function read() {
-      const success = (data: T) => { if (current) setResult({ state: "ready", data }); };
+      const success = (data: T) => { if (current) setResult({ state: "ready", data, source: load }); };
+      // Keep mounted cards and their drafts while revalidating the same collection.
+      function retainData(next: Extract<Load<T>, { state: "loading" | "error" }>) {
+        if (current) setResult(previous => ({
+          ...next, source: load, data: previous.source === load ? previous.data : undefined,
+        }));
+      }
       const failure = (cause: unknown) => {
-        if (current) setResult({ state: "error", message: errorMessage(cause, "Unable to load workspace data. Try again.") });
+        retainData({ state: "error", message: errorMessage(cause, "Unable to load workspace data. Try again.") });
       };
       try {
         const data = load();
         if (data instanceof Promise) {
-          setResult({ state: "loading" });
+          retainData({ state: "loading" });
           data.then(success, failure);
         } else success(data);
       } catch (cause) {
@@ -55,5 +61,5 @@ export function useWorkspaceData<T>(load: () => Result<T>, revision: number): Lo
     read();
     return () => { current = false; };
   }, [load, revision]);
-  return result;
+  return result.source === load ? result : { state: "loading" };
 }

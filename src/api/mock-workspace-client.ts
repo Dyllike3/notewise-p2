@@ -156,6 +156,12 @@ export const mockWorkspaceClient = {
     if (query?.topic !== undefined && query.unknownTopic) fail("validationError", "Choose one topic filter.");
     const keyword = query?.q?.trim().toLowerCase();
     const topic = query?.topic?.trim().toLowerCase();
+    if (query?.q !== undefined && (!keyword || [...query.q.trim()].length > 200)) {
+      fail("validationError", "Search text must contain 1–200 characters.");
+    }
+    if (query?.topic !== undefined && (!topic || [...query.topic.trim()].length > 120)) {
+      fail("validationError", "Topic must contain 1–120 characters.");
+    }
     const rows = store.records.filter(r => r.projectId === path.projectId &&
       (!query?.type || r.type === query.type) && (!query?.unknownTopic || r.topic === null) &&
       (topic === undefined || r.topic?.toLowerCase() === topic) &&

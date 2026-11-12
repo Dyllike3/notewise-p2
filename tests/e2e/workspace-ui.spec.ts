@@ -162,3 +162,31 @@ test("retains the draft and retries an unacknowledged capture exactly once", asy
   await page.getByRole("tab", { name: /capture history/i }).click();
   await expect(page.getByRole("tabpanel").getByText(rawText, { exact: true })).toHaveCount(1);
 });
+
+test("keeps keyboard focus in the workflow after rename, tabs and deletion", async ({ page }) => {
+  await page.goto("/projects");
+  const project = await createProject(page, "Keyboard notes");
+  await page.getByRole("button", { name: "Rename" }).press("Enter");
+  await expect(page.getByLabel("New project name")).toBeFocused();
+  await page.getByRole("button", { name: "Cancel" }).press("Enter");
+  await expect(project).toBeFocused();
+  await project.press("Enter");
+  const records = page.getByRole("tab", { name: "Records", exact: true });
+  const history = page.getByRole("tab", { name: "Capture History" });
+  await records.press("ArrowRight");
+  await expect(history).toBeFocused();
+  await expect(history).toHaveAttribute("aria-selected", "true");
+  await history.press("Home");
+  await expect(records).toBeFocused();
+  await page.getByRole("link", { name: /all projects/i }).press("Enter");
+
+  const remove = page.getByRole("button", { name: "Delete project" });
+  await remove.press("Enter");
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(remove).toBeFocused();
+  await remove.press("Enter");
+  await dialog.getByRole("button", { name: "Delete project" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Your projects" })).toBeFocused();
+});

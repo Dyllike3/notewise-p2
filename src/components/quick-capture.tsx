@@ -15,9 +15,10 @@ export default function QuickCapture({ projectId, onAdded }: { projectId: string
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const [pending, setPending] = useState<CreateCaptureRequest | null>(null);
+  const sameSubmission = pending !== null && pending.body.rawText === rawText &&
+    pending.body.hintMode === mode && pending.body.typeHint === (mode === "auto" ? null : type);
 
   function edited() {
-    setPending(null);
     setError("");
     setMessage("");
   }
@@ -42,12 +43,12 @@ export default function QuickCapture({ projectId, onAdded }: { projectId: string
     setBusy(true);
     setError("");
     try {
-      const request = pending ?? { path: { projectId }, headers: { "Idempotency-Key": crypto.randomUUID() }, body };
+      const request = sameSubmission ? pending : { path: { projectId }, headers: { "Idempotency-Key": crypto.randomUUID() }, body };
       setPending(request);
       await workspaceClient.createCapture(request);
       setPending(null);
       setRawText("");
-      setMessage("Added to this tab’s mock capture history.");
+      setMessage("Added to capture history.");
       onAdded();
     } catch (cause) {
       setError(errorMessage(cause, "Unable to confirm your capture. Retry to check this submission."));
@@ -73,7 +74,7 @@ export default function QuickCapture({ projectId, onAdded }: { projectId: string
           {Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>}
         {error && <p role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>{busy ? "Adding…" : error && pending ? "Retry capture" : "Add capture"}</button>
+        <button className="primary" disabled={busy}>{busy ? "Adding…" : sameSubmission ? "Retry capture" : "Add capture"}</button>
         {message && <p role="status">{message}</p>}
       </form>
     </section>
