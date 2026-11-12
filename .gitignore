@@ -155,5 +155,5 @@ vite.config.ts.timestamp-*
 .turbo
 
 # Supabase CLI state for the disposable Auth test stack
-tests/fixtures/supabase/.temp/
-tests/fixtures/supabase/.branches/
+supabase/.temp/
+supabase/.branches/

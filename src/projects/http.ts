@@ -1,0 +1,113 @@
+import "server-only";
+import { authenticatedUser } from "../auth/server";
+import type { ApiError, ApiErrorCode, CreateProjectRequest } from "../types/api";
+import { projectFieldError } from "../workspace-fields";
+
+export class ProjectError extends Error {
+  constructor(readonly status: number, readonly code: ApiErrorCode, message: string, readonly field?: string) {
+    super(message);
+  }
+}
+
+export function invalid(message: string, field?: string): never {
+  throw new ProjectError(400, "validationError", message, field);
+}
+
+export function json(value: unknown, status = 200) {
+  return Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
+}
+
+type Identity = NonNullable<Awaited<ReturnType<typeof authenticatedUser>>>;
+
+export async function projectRequest(request: Request, handle: (user: Identity) => Promise<Response>) {
+  try {
+    const user = await authenticatedUser("write");
+    if (!user) throw new ProjectError(401, "unauthenticated", "Sign in to access projects.");
+    if (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin) {
+      throw new ProjectError(403, "forbiddenOrigin", "A same-origin request is required.");
+    }
+    return await handle(user);
+  } catch (cause) {
+    const error = cause instanceof ProjectError ? cause : new ProjectError(500, "internalError", "Unable to complete the project request.");
+    const body: ApiError = { error: { code: error.code, message: error.message, field: error.field } };
+    return json(body, error.status);
+  }
+}
+
+export const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+export function queryParams(request: Request, allowed: string[]) {
+  const query = new URL(request.url).searchParams;
+  const seen = new Set<string>();
+  for (const key of query.keys()) {
+    if (!allowed.includes(key) || seen.has(key)) invalid("Unexpected or repeated query parameter.");
+    seen.add(key);
+  }
+  return query;
+}
+
+export async function noBody(request: Request) {
+  if (Number(request.headers.get("content-length")) > 0) invalid("No body is allowed.");
+  // Next may wrap a bodyless DELETE in an empty stream.
+  const reader = request.body?.getReader();
+  if (!reader) return;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      if (value.length) {
+        void reader.cancel();
+        invalid("No body is allowed.");
+      }
+    }
+  } finally { reader.releaseLock(); }
+}
+
+export async function projectBody(request: Request, create: true): Promise<CreateProjectRequest["body"]>;
+export async function projectBody(request: Request, create: false): Promise<Partial<CreateProjectRequest["body"]>>;
+export async function projectBody(request: Request, create: boolean) {
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+    invalid("Use application/json.");
+  }
+  let input;
+  try { input = await request.json(); } catch { invalid("Invalid JSON body."); }
+  if (!input || typeof input !== "object" || Array.isArray(input)) invalid("Expected a project object.");
+  const keys = Object.keys(input);
+  if (!keys.length || keys.some(key => key !== "name" && key !== "description")) invalid("Provide only project fields.");
+  if (create && !Object.hasOwn(input, "name")) invalid("A project name is required.", "name");
+  const body: Partial<CreateProjectRequest["body"]> = {};
+  for (const field of ["name", "description"] as const) {
+    if (!Object.hasOwn(input, field)) continue;
+    const value = input[field];
+    if (field === "description" && value === null) { body.description = null; continue; }
+    if (typeof value !== "string" || value.includes("\0") || !value.isWellFormed()) invalid("Invalid text.", field);
+    const error = projectFieldError(field, value);
+    if (error) invalid(error, field);
+    body[field] = value.trim();
+  }
+  return body;
+}
+
+type Position = { createdAt: string; id: string };
+
+export function encodeCursor(owner: string, last: Position) {
+  return Buffer.from(JSON.stringify(["projects", owner, last.createdAt, last.id])).toString("base64url");
+}
+
+export function pageOptions(request: Request, owner: string) {
+  const query = queryParams(request, ["limit", "cursor"]);
+  const rawLimit = query.get("limit") ?? "25";
+  const limit = Number(rawLimit);
+  if (!/^\d+$/.test(rawLimit) || limit < 1 || limit > 100) invalid("Use a limit from 1 to 100.", "limit");
+  const cursor = query.get("cursor");
+  if (cursor === null) return { limit };
+  if (cursor.length > 512 || !/^[\w-]+$/.test(cursor)) invalid("Invalid project cursor.", "cursor");
+  let value;
+  try { value = JSON.parse(Buffer.from(cursor, "base64url").toString()); } catch { invalid("Invalid project cursor.", "cursor"); }
+  if (!Array.isArray(value) || value.length !== 4 || value[0] !== "projects" || value[1] !== owner ||
+      typeof value[2] !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z$/.test(value[2]) ||
+      !Number.isFinite(Date.parse(value[2])) || typeof value[3] !== "string" || !uuid.test(value[3])) {
+    invalid("Invalid project cursor.", "cursor");
+  }
+  return { limit, after: { createdAt: value[2] as string, id: value[3] as string } };
+}

@@ -19,7 +19,7 @@ async function openWorkspace(page: Page) {
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/i);
 }
 
-test("identifies the empty workspace as temporary mock data", async ({ page }) => {
+test("distinguishes account projects from temporary capture and record data", async ({ page }) => {
   await page.goto("/projects");
   await expect(page.getByText("No projects yet.", { exact: true })).toBeVisible();
   await expect(page.getByText(/mock data/i)).toBeVisible();
@@ -70,16 +70,9 @@ test("renames a project and deletes it only after confirmation", async ({ page }
 });
 
 test("offers an accessible retry after a failed dashboard read", async ({ page }) => {
-  await page.addInitScript(() => {
-    const read = Storage.prototype.getItem;
-    Storage.prototype.getItem = function (key) {
-      if (this === window.sessionStorage) {
-        Storage.prototype.getItem = read;
-        throw new DOMException("Temporary read failure", "SecurityError");
-      }
-      return read.call(this, key);
-    };
-  });
+  await page.route("**/api/v1/projects", route => route.fulfill({
+    status: 500, json: { error: { code: "internalError", message: "Unable to load projects. Try again." } },
+  }), { times: 1 });
   await page.goto("/projects");
   const readError = page.getByRole("alert").filter({ hasText: /unable|could not|couldn.t|failed|unavailable|try again/i });
   await expect(readError).toBeVisible();
