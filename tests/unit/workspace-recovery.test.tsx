@@ -1,17 +1,15 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import ProjectsDashboard from "../../app/projects/page";
-import { mockWorkspaceClient as mock } from "../../src/api/mock-workspace-client";
+import ProjectsDashboard from "../../src/components/projects-dashboard";
 import QuickCapture from "../../src/components/quick-capture";
 import type { ListProjectsResponse } from "../../src/types/api";
+import { WorkspaceContext } from "../../src/components/workspace-context";
+import { createMockWorkspaceClient } from "../../src/api/mock-workspace-client";
 
-const { listProjects } = vi.hoisted(() => ({
-  listProjects: vi.fn<() => ListProjectsResponse | Promise<ListProjectsResponse>>(),
-}));
-vi.mock("../../src/api/workspace-client", async () => {
-  const { mockWorkspaceClient } = await import("../../src/api/mock-workspace-client");
-  return { workspaceClient: { ...mockWorkspaceClient, listProjects } };
-});
+const mock = createMockWorkspaceClient("unit-user");
+
+const listProjects = vi.fn<() => ListProjectsResponse | Promise<ListProjectsResponse>>();
+const client = { ...mock, listProjects };
 beforeEach(() => {
   window.sessionStorage.clear();
   listProjects.mockReset().mockImplementation(() => mock.listProjects({}));
@@ -20,7 +18,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 it("keeps a rename draft through a delayed list refresh, failure and retry", async () => {
   mock.createProject({ body: { name: "One" } });
-  render(<ProjectsDashboard />);
+  render(<WorkspaceContext.Provider value={client}><ProjectsDashboard /></WorkspaceContext.Provider>);
   fireEvent.click(screen.getByRole("button", { name: "Rename" }));
   const rename = () => screen.getByRole<HTMLInputElement>("textbox", { name: "New project name" });
   fireEvent.change(rename(), { target: { value: "Unsubmitted edit" } });
@@ -44,7 +42,7 @@ it("reuses the capture receipt after editing and restoring an unacknowledged dra
     write.call(this, key, value);
     throw new Error("Acknowledgement lost");
   });
-  render(<QuickCapture projectId={projectId} onAdded={() => {}} />);
+  render(<WorkspaceContext.Provider value={client}><QuickCapture projectId={projectId} onAdded={() => {}} /></WorkspaceContext.Provider>);
   const editor = screen.getByLabelText("Capture text");
   const change = (value: string) => fireEvent.change(editor, { target: { value } });
   change("A note");

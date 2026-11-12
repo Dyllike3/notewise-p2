@@ -17,7 +17,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <span className="font-serif text-2xl font-semibold tracking-tight">
               NoteWise
             </span>
-            <span className="mock-notice">Mock data · this tab only</span>
           </div>
         </header>
         {children}

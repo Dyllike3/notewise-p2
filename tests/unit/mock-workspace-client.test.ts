@@ -1,6 +1,8 @@
 import { beforeEach, expect, it } from "vitest";
-import { mockWorkspaceClient as client } from "../../src/api/mock-workspace-client";
+import { clearInactiveWorkspaces, createMockWorkspaceClient } from "../../src/api/mock-workspace-client";
 import type { CreateCaptureRequest } from "../../src/types/api";
+
+const client = createMockWorkspaceClient("alice");
 
 beforeEach(() => window.sessionStorage.clear());
 
@@ -44,4 +46,30 @@ it("counts Unicode code points and rejects invalid capture hints without writing
   expect(() => client.createCapture({ path, headers, body: invalid as CreateCaptureRequest["body"] })).toThrow();
   expect(client.listCaptures({ path }).data).toEqual([]);
   expect(client.createCapture({ path, headers, body: { rawText: "📖".repeat(5000) } }).data.rawText).toBe("📖".repeat(5000));
+});
+
+it("isolates two accounts in one tab and ignores the legacy anonymous store", () => {
+  const path = project("Alice private");
+  client.createCapture({ path, body: { rawText: "Alice capture" }, headers: { "Idempotency-Key": crypto.randomUUID() } });
+  const aliceStore = window.sessionStorage.getItem("notewise.workspace.mock.v2.alice");
+  window.sessionStorage.setItem("notewise.workspace.mock.v1", aliceStore!);
+  const bob = createMockWorkspaceClient("bob");
+  expect(bob.listProjects({}).data).toEqual([]);
+  expect(() => bob.listCaptures({ path })).toThrow(expect.objectContaining({ error: expect.objectContaining({ code: "notFound" }) }));
+  bob.createProject({ body: { name: "Bob private" } });
+  expect(client.listProjects({}).data.map(p => p.name)).toEqual(["Alice private"]);
+  expect(client.listCaptures({ path }).data.map(c => c.rawText)).toEqual(["Alice capture"]);
+});
+
+it("clears inactive accounts on switching and clears signed-in data on logout", () => {
+  project("Alice private");
+  const bob = createMockWorkspaceClient("bob");
+  bob.createProject({ body: { name: "Bob private" } });
+  window.sessionStorage.setItem("other-app", "keep");
+  clearInactiveWorkspaces("bob");
+  expect(client.listProjects({}).data).toEqual([]);
+  expect(bob.listProjects({}).data).toHaveLength(1);
+  clearInactiveWorkspaces();
+  expect(bob.listProjects({}).data).toEqual([]);
+  expect(window.sessionStorage.getItem("other-app")).toBe("keep");
 });

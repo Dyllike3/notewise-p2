@@ -1,20 +1,21 @@
 import * as React from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import ProjectsDashboard from "../../app/projects/page";
+import ProjectsDashboard from "../../src/components/projects-dashboard";
 import type { ListProjectsRequest, ListProjectsResponse } from "../../src/types/api";
+import { WorkspaceContext } from "../../src/components/workspace-context";
+import { createMockWorkspaceClient } from "../../src/api/mock-workspace-client";
 
-const { listProjects } = vi.hoisted(() => ({
-  listProjects: vi.fn<(request: ListProjectsRequest) => Promise<ListProjectsResponse>>(),
-}));
+const mock = createMockWorkspaceClient("unit-user");
 
-vi.mock("../../src/api/workspace-client", () => ({ workspaceClient: { listProjects } }));
+const listProjects = vi.fn<(request: ListProjectsRequest) => Promise<ListProjectsResponse>>();
+const client = { ...mock, listProjects };
 afterEach(cleanup);
 
 it("announces loading and shows the returned project when the list arrives", async () => {
   const pending = Promise.withResolvers<ListProjectsResponse>();
   listProjects.mockReturnValue(pending.promise);
-  render(<ProjectsDashboard />);
+  render(<WorkspaceContext.Provider value={client}><ProjectsDashboard /></WorkspaceContext.Provider>);
 
   expect(screen.getByRole("status").textContent).toMatch(/loading/i);
   expect(screen.queryByText("No projects yet.")).toBeNull();

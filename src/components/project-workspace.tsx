@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { useCallback, useRef, useState, type KeyboardEvent } from "react";
-import { workspaceClient } from "../api/workspace-client";
-import { allPages, listProjects, useWorkspaceData } from "./workspace-data";
+import { useWorkspaceClient } from "./workspace-context";
+import { allPages, useProjects, useWorkspaceData } from "./workspace-data";
 import QuickCapture from "./quick-capture";
 import { hintLabels, typeLabels } from "../workspace-fields";
 
 function Records({ projectId }: { projectId: string }) {
   const [revision, setRevision] = useState(0);
+  const workspaceClient = useWorkspaceClient();
   const load = useCallback(() => allPages(cursor =>
-    workspaceClient.listRecords({ path: { projectId }, query: { cursor } })), [projectId]);
+    workspaceClient.listRecords({ path: { projectId }, query: { cursor } })), [projectId, workspaceClient]);
   const records = useWorkspaceData(load, revision);
   if (records.state === "loading") return <p role="status">Loading records…</p>;
   if (records.state === "error") return <><p role="alert">{records.message}</p><button onClick={() => setRevision(n => n + 1)}>Retry</button></>;
@@ -24,8 +25,9 @@ function Records({ projectId }: { projectId: string }) {
 
 function CaptureHistory({ projectId, revision }: { projectId: string; revision: number }) {
   const [retry, setRetry] = useState(0);
+  const workspaceClient = useWorkspaceClient();
   const load = useCallback(() => allPages(cursor =>
-    workspaceClient.listCaptures({ path: { projectId }, query: { cursor } })), [projectId]);
+    workspaceClient.listCaptures({ path: { projectId }, query: { cursor } })), [projectId, workspaceClient]);
   const captures = useWorkspaceData(load, revision + retry);
   if (captures.state === "loading") return <p role="status">Loading captures…</p>;
   if (captures.state === "error") return <><p role="alert">{captures.message}</p><button onClick={() => setRetry(n => n + 1)}>Retry</button></>;
@@ -46,7 +48,7 @@ type Tab = (typeof tabs)[number];
 
 export default function ProjectWorkspace({ projectId }: { projectId: string }) {
   const [revision, setRevision] = useState(0);
-  const projects = useWorkspaceData(listProjects, revision);
+  const projects = useProjects(revision);
   const project = projects.state === "ready" ? projects.data.find(p => p.id === projectId) : undefined;
   const [tab, setTab] = useState<Tab>("Records");
   const [captureRevision, setCaptureRevision] = useState(0);

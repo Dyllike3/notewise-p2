@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ApiError } from "../types/api";
-import { workspaceClient } from "../api/workspace-client";
+import { useWorkspaceClient } from "./workspace-context";
 
 type Page<T> = { data: T[]; nextCursor: string | null };
 type Result<T> = T | Promise<T>;
@@ -27,8 +27,10 @@ export function errorMessage(cause: unknown, fallback: string) {
   return typeof message === "string" ? message : fallback;
 }
 
-export function listProjects() {
-  return allPages(cursor => workspaceClient.listProjects({ query: { cursor } }));
+export function useProjects(revision: number) {
+  const client = useWorkspaceClient();
+  const load = useCallback(() => allPages(cursor => client.listProjects({ query: { cursor } })), [client]);
+  return useWorkspaceData(load, revision);
 }
 
 type Load<T> = { state: "loading"; data?: T } | { state: "ready"; data: T } | { state: "error"; message: string; data?: T };
