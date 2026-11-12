@@ -1,0 +1,81 @@
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
+import { workspaceClient } from "../api/workspace-client";
+import type { CreateCaptureRequest, HintMode, RecordType } from "../types/api";
+import { errorMessage } from "./workspace-data";
+import { hintLabels, typeLabels } from "../workspace-fields";
+
+export default function QuickCapture({ projectId, onAdded }: { projectId: string; onAdded: () => void }) {
+  const [rawText, setRawText] = useState("");
+  const [mode, setMode] = useState<HintMode>("auto");
+  const [type, setType] = useState<RecordType | "">("");
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const [pending, setPending] = useState<CreateCaptureRequest | null>(null);
+
+  function edited() {
+    setPending(null);
+    setError("");
+    setMessage("");
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (submitting.current) return;
+    setMessage("");
+    if (!rawText.trim() || [...rawText].length > 5000) {
+      setError("Enter capture text between 1 and 5,000 characters.");
+      return;
+    }
+    let body: CreateCaptureRequest["body"];
+    if (mode === "auto") body = { rawText, hintMode: mode, typeHint: null };
+    else if (type) body = { rawText, hintMode: mode, typeHint: type };
+    else {
+      setError("Choose a record type for this hint.");
+      return;
+    }
+
+    submitting.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const request = pending ?? { path: { projectId }, headers: { "Idempotency-Key": crypto.randomUUID() }, body };
+      setPending(request);
+      await workspaceClient.createCapture(request);
+      setPending(null);
+      setRawText("");
+      setMessage("Added to this tab’s mock capture history.");
+      onAdded();
+    } catch (cause) {
+      setError(errorMessage(cause, "Unable to confirm your capture. Retry to check this submission."));
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="surface inset capture-panel" aria-labelledby="quick-capture">
+      <h2 className="section-title" id="quick-capture">Quick Capture</h2>
+      <form className="form-stack" onSubmit={submit}>
+        <label>Capture text<textarea rows={5} disabled={busy} value={rawText} onChange={e => { edited(); setRawText(e.target.value); }} placeholder="Write a note, idea or reference…" /></label>
+        <fieldset disabled={busy}>
+          <legend>Type hint</legend>
+          {(Object.keys(hintLabels) as HintMode[]).map(value => (
+            <label className="radio-row" key={value}><input type="radio" name="hint" checked={mode === value} onChange={() => { edited(); setMode(value); }} />{hintLabels[value]}</label>
+          ))}
+        </fieldset>
+        {mode !== "auto" && <label>Record type<select disabled={busy} value={type} onChange={e => { edited(); setType(e.target.value as RecordType | ""); }}>
+          <option value="">Choose a type</option>
+          {Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>}
+        {error && <p role="alert">{error}</p>}
+        <button className="primary" disabled={busy}>{busy ? "Adding…" : error && pending ? "Retry capture" : "Add capture"}</button>
+        {message && <p role="status">{message}</p>}
+      </form>
+    </section>
+  );
+}
