@@ -74,7 +74,7 @@ begin
  id:=(run->>'id')::uuid;
  claim:=public.claim_run_checkpoint(p,id,gen_random_uuid(),1);
  perform public.finish_run_checkpoint(p,id,(claim->>'lease')::uuid,jsonb_build_array(candidate),null);
- if (select version from public.records where id=rec)<>1 or (select version from public.records where id=ctx)<>1 then raise exception 'Automatic modification'; end if;
+ if (select version from public.records a where a.id=rec)<>1 or (select version from public.records a where a.id=ctx)<>1 then raise exception 'Automatic modification'; end if;
  run:=public.start_organization_run(p,gen_random_uuid(),'{"scope":{"mode":"all"},"includeRecordContext":false}');
  if run->>'totalTargets'<>'6' then raise exception 'All snapshot'; end if;
  perform set_config('request.jwt.claim.sub','bbbbbbbb-0000-4000-8000-000000000001',true);

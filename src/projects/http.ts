@@ -43,6 +43,7 @@ export async function projectRequest(request: Request, handle: (user: Identity) 
     const error = cause instanceof ProjectError ? cause : new ProjectError(500, "internalError", "Unable to complete the project request.");
     const body: ApiError = { error: { code: error.code, message: error.message, field: error.field } };
     const response = json(body, error.status);
+    if (error.code === "operationInProgress") response.headers.set("Retry-After", "2");
     if (error.status === 429) response.headers.set("Retry-After", "60");
     return response;
   }

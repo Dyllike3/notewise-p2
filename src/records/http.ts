@@ -70,7 +70,7 @@ export async function review(request: Request, user: Identity, projectId: string
       if (typeof fields[key] === "string") fields[key] = fields[key].trim();
     }
   }
-  const result = await user.client.rpc("review_capture", {p_project: projectId,p_capture: captureId,p_operation: operation,
+  const result = operation === "review" ? await user.client.rpc("review_organization_run",{p_project:projectId,p_run:captureId,p_key:key,p_input:input}) : await user.client.rpc("review_capture", {p_project: projectId,p_capture: captureId,p_operation: operation,
     p_key: key,p_items: input.items,p_catalog: input.expectedCatalogVersion ?? null});
   if (result.error) reviewError(result.error);
   return result.data;

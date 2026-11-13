@@ -52,7 +52,7 @@ export interface RecordItem extends RecordContent {
 export type ApiErrorCode =
   | "validationError" | "unauthenticated" | "forbiddenOrigin" | "notFound"
   | "idempotencyConflict" | "alreadyAccepted" | "staleVersion" | "ineligibleRecord"
-  | "topicLimit" | "topicNameConflict" | "rateLimited" | "invalidAiOutput" | "aiUnavailable" | "internalError";
+  | "operationInProgress" | "topicLimit" | "topicNameConflict" | "rateLimited" | "invalidAiOutput" | "aiUnavailable" | "internalError";
 
 export interface ApiError {
   error: {
@@ -172,3 +172,22 @@ export type ConfirmMerge = MergePair & { expectedCatalogVersion: number; preview
 export type MapLegacy = { legacyLabel: string; topicId: UUID; expectedCatalogVersion: number };
 export type LegacyLabel = { label: string; recordCount: number };
 export type ListLegacyLabelsResponse = Page<LegacyLabel>;
+
+export type EntityRef = { kind: "capture" | "record"; id: UUID };
+export type Scope = { mode: "new" | "all" } | { mode: "selected"; targets: EntityRef[] };
+export type StartRun = { scope: Scope; includeRecordContext: boolean };
+export type Target = { ref: EntityRef; baseVersion: number | null;
+  outcome: "pending" | "proposed" | "empty" | "reused" | "stale" | "deleted" };
+export type Run = { id: UUID; projectId: UUID; mode: Scope["mode"]; includeRecordContext: boolean;
+  createdAt: Timestamp; version: number; generation: "queued" | "running" | "failed" | "finished";
+  totalTargets: number; completedTargets: number; pendingProposals: number;
+  lastError: "aiUnavailable" | "invalidAiOutput" | "rateLimited" | null };
+export type OverviewRecord = RecordItem & {topicId: UUID | null};
+export type Evidence = {source: EntityRef; recordVersion: number | null; excerpt: string};
+export type UpdateProposal = Omit<CaptureProposal,"kind"|"captureId"|"evidence"|"status"> & {
+  kind: "update"; recordId: UUID; baseVersion: number; before: OverviewRecord; evidence: Evidence[];
+  status: CaptureProposal["status"] | "stale";
+};
+export type Proposal = CaptureProposal | UpdateProposal;
+export type Review = ReviewCaptureRequest["body"];
+export type RunPage<T> = Page<T>;
