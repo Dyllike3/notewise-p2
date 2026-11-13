@@ -17,7 +17,7 @@ export function json(value: unknown, status = 200) {
   return Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
-type Identity = NonNullable<Awaited<ReturnType<typeof authenticatedUser>>>;
+export type Identity = NonNullable<Awaited<ReturnType<typeof authenticatedUser>>>;
 
 function hasSameOrigin(request: Request) {
   const origin = request.headers.get("origin");
@@ -42,7 +42,9 @@ export async function projectRequest(request: Request, handle: (user: Identity) 
   } catch (cause) {
     const error = cause instanceof ProjectError ? cause : new ProjectError(500, "internalError", "Unable to complete the project request.");
     const body: ApiError = { error: { code: error.code, message: error.message, field: error.field } };
-    return json(body, error.status);
+    const response = json(body, error.status);
+    if (error.status === 429) response.headers.set("Retry-After", "60");
+    return response;
   }
 }
 
@@ -102,8 +104,8 @@ export async function projectBody(request: Request, create: boolean) {
 
 type Position = { createdAt: string; id: string };
 
-export function encodeCursor(owner: string, last: Position) {
-  return Buffer.from(JSON.stringify(["projects", owner, last.createdAt, last.id])).toString("base64url");
+export function encodeCursor(owner: string, last: Position, collection = "projects") {
+  return Buffer.from(JSON.stringify([collection, owner, last.createdAt, last.id])).toString("base64url");
 }
 
 function validTimestamp(value: unknown): value is string {
@@ -115,21 +117,21 @@ function validTimestamp(value: unknown): value is string {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 19) === value.slice(0, 19);
 }
 
-export function pageOptions(request: Request, owner: string) {
+export function pageOptions(request: Request, owner: string, collection = "projects") {
   const query = queryParams(request, ["limit", "cursor"]);
   const rawLimit = query.get("limit") ?? "25";
   const limit = Number(rawLimit);
   if (!/^\d+$/.test(rawLimit) || limit < 1 || limit > 100) invalid("Use a limit from 1 to 100.", "limit");
   const cursor = query.get("cursor");
   if (cursor === null) return { limit };
-  if (cursor.length > 512 || !/^[\w-]+$/.test(cursor)) invalid("Invalid project cursor.", "cursor");
+  if (cursor.length > 512 || !/^[\w-]+$/.test(cursor)) invalid("Invalid page cursor.", "cursor");
   const bytes = Buffer.from(cursor, "base64url");
-  if (bytes.toString("base64url") !== cursor) invalid("Invalid project cursor.", "cursor");
+  if (bytes.toString("base64url") !== cursor) invalid("Invalid page cursor.", "cursor");
   let value: unknown;
-  try { value = JSON.parse(bytes.toString()); } catch { invalid("Invalid project cursor.", "cursor"); }
-  if (!Array.isArray(value) || value.length !== 4 || value[0] !== "projects" || value[1] !== owner ||
+  try { value = JSON.parse(bytes.toString()); } catch { invalid("Invalid page cursor.", "cursor"); }
+  if (!Array.isArray(value) || value.length !== 4 || value[0] !== collection || value[1] !== owner ||
       !validTimestamp(value[2]) || typeof value[3] !== "string" || !uuid.test(value[3])) {
-    invalid("Invalid project cursor.", "cursor");
+    invalid("Invalid page cursor.", "cursor");
   }
   return { limit, after: { createdAt: value[2], id: value[3] } };
 }

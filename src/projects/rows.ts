@@ -6,7 +6,7 @@ export const fields = "id,name,description,created_at,updated_at";
 type Row = { id: string; name: string; description: string | null; created_at: string; updated_at: string };
 
 // Date.toISOString() truncates microseconds, which would skip rows across a page boundary.
-function utc(value: string) {
+export function utc(value: string) {
   const micros = value.match(/\.(\d{1,6})/)?.[1] ?? "";
   return new Date(value).toISOString().replace(/\.\d{3}Z$/, "." + micros.padEnd(6, "0") + "Z");
 }

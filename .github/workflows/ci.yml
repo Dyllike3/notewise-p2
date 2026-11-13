@@ -42,4 +42,12 @@ jobs:
           echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$key" >> "$GITHUB_ENV"
       - name: Verify ownership policies in Supabase PostgreSQL
         run: docker exec -i supabase_db_notewise-auth-e2e psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/database/ownership.sql
+      - name: Verify capture isolation and configure the disposable writer
+        run: |
+          docker exec -i supabase_db_notewise-auth-e2e psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/database/captures.sql
+          writer=$(openssl rand -hex 32)
+          echo "::add-mask::$writer"
+          digest=$(printf %s "$writer" | sha256sum | cut -d' ' -f1)
+          docker exec supabase_db_notewise-auth-e2e psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "insert into notewise_private.organization_writer values (true, decode('$digest','hex'))"
+          echo "NOTEWISE_TEST_WRITER=$writer" >> "$GITHUB_ENV"
       - run: npm run test:e2e

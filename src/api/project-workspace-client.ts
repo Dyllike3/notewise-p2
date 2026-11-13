@@ -1,15 +1,15 @@
 "use client";
 
-import type { ApiError, CreateProjectResponse, DeleteProjectResponse, ListProjectsResponse, UpdateProjectResponse } from "../types/api";
+import type { ApiError, CreateCaptureResponse, ListCapturesResponse, OrganizeCaptureResponse, CreateProjectResponse, DeleteProjectResponse, ListProjectsResponse, UpdateProjectResponse } from "../types/api";
 import type { WorkspaceClient } from "./workspace-client";
 import { createMockWorkspaceClient } from "./mock-workspace-client";
 
 const projects = "/api/v1/projects";
 
-async function request<T>(url: string, method = "GET", body?: unknown): Promise<T> {
+async function request<T>(url: string, method = "GET", body?: unknown, headers?: Record<string, string>): Promise<T> {
   const response = await fetch(url, {
     method, credentials: "same-origin", cache: "no-store",
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers: body === undefined ? headers : { ...headers, "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) {
@@ -24,9 +24,19 @@ export function createProjectWorkspaceClient(userId: string): WorkspaceClient {
   const ownedIds = new Set<string>();
   const mock = createMockWorkspaceClient(userId, ownedIds);
   return {
-    listCaptures: mock.listCaptures,
+    listCaptures({ path, query }) {
+      const params = new URLSearchParams();
+      if (query?.cursor !== undefined) params.set("cursor", query.cursor);
+      if (query?.limit !== undefined) params.set("limit", String(query.limit));
+      return request<ListCapturesResponse>(projects + "/" + encodeURIComponent(path.projectId) + "/captures" + (params.size ? "?" + params : ""));
+    },
     listRecords: mock.listRecords,
-    createCapture: mock.createCapture,
+    createCapture({ path, body, headers }) {
+      return request<CreateCaptureResponse>(projects + "/" + encodeURIComponent(path.projectId) + "/captures", "POST", body, headers);
+    },
+    organizeCapture({ path }) {
+      return request<OrganizeCaptureResponse>("/api/v1/captures/" + encodeURIComponent(path.captureId) + "/organize", "POST");
+    },
     async listProjects({ query }) {
       const params = new URLSearchParams();
       if (query?.cursor !== undefined) params.set("cursor", query.cursor);
