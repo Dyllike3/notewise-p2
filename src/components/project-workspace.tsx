@@ -5,15 +5,16 @@ import { useCallback, useRef, useState, type KeyboardEvent } from "react";
 import { useWorkspaceClient } from "./workspace-context";
 import { allPages, useProjects, useWorkspaceData } from "./workspace-data";
 import { OrganizeCapture } from "./organize-capture";
+import { ReviewEditor } from "./review-editor";
 import QuickCapture from "./quick-capture";
 import { hintLabels, typeLabels } from "../workspace-fields";
 
-function Records({ projectId }: { projectId: string }) {
+function Records({ projectId, added }: { projectId: string; added: number }) {
   const [revision, setRevision] = useState(0);
   const workspaceClient = useWorkspaceClient();
   const load = useCallback(() => allPages(cursor =>
     workspaceClient.listRecords({ path: { projectId }, query: { cursor } })), [projectId, workspaceClient]);
-  const records = useWorkspaceData(load, revision);
+  const records = useWorkspaceData(load, revision + added);
   if (records.state === "loading") return <p role="status">Loading records…</p>;
   if (records.state === "error") return <><p role="alert">{records.message}</p><button onClick={() => setRevision(n => n + 1)}>Retry</button></>;
   if (!records.data.length) return <div className="empty"><span aria-hidden="true" className="folder-icon" /><p>No records yet.</p></div>;
@@ -40,7 +41,7 @@ function CaptureHistory({ projectId, revision }: { projectId: string; revision: 
         <span>{hintLabels[capture.hintMode]}{capture.typeHint && " · " + typeLabels[capture.typeHint]}</span>
       </div>
       <p className="raw-text">{capture.rawText}</p>
-      <OrganizeCapture captureId={capture.id} />
+      <OrganizeCapture source={capture} />
     </li>
   ))}</ol>;
 }
@@ -54,6 +55,8 @@ export default function ProjectWorkspace({ projectId }: { projectId: string }) {
   const project = projects.state === "ready" ? projects.data.find(p => p.id === projectId) : undefined;
   const [tab, setTab] = useState<Tab>("Records");
   const [captureRevision, setCaptureRevision] = useState(0);
+  const [manual,setManual] = useState(false);
+  const [recordRevision,setRecordRevision] = useState(0);
   const tabList = useRef<HTMLDivElement>(null);
 
   function navigate(event: KeyboardEvent<HTMLButtonElement>) {
@@ -89,7 +92,7 @@ export default function ProjectWorkspace({ projectId }: { projectId: string }) {
               ))}
             </div>
             {tabs.map((label, i) => <div key={label} id={`workspace-panel-${i}`} role="tabpanel" aria-labelledby={`workspace-tab-${i}`} hidden={tab !== label} tabIndex={0}>
-              {tab === label && (label === "Records" ? <Records projectId={projectId} /> : <CaptureHistory projectId={projectId} revision={captureRevision} />)}
+              {tab === label && (label === "Records" ? <><Records projectId={projectId} added={recordRevision} /><button type="button" aria-expanded={manual} onClick={()=>setManual(!manual)}>New manual record</button>{manual && <ReviewEditor projectId={projectId} onSaved={()=>setRecordRevision(n=>n+1)} />}</> : <CaptureHistory projectId={projectId} revision={captureRevision} />)}
             </div>)}
           </section>
           <QuickCapture projectId={projectId} onAdded={() => { setTab("Capture History"); setCaptureRevision(n => n + 1); }} />

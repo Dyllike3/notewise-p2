@@ -57,6 +57,9 @@ test("concurrent capture retries and organization converge without accepting rec
     await error(await other.request.get(history), 404, "notFound");
     await error(await other.request.post(history, { headers, data: { rawText } }), 404, "notFound");
     await error(await other.request.post(organize, { headers }), 404, "notFound");
+    await error(await other.request.get("/api/v2/projects/" + id + "/runs/" + capture.id + "/proposals"),404,"notFound");
+    await error(await other.request.get("/api/v1/projects/" + id + "/records"),404,"notFound");
+    await error(await other.request.post("/api/v1/captures/" + capture.id + "/accept", {headers,data:{items:[]}}),404,"notFound");
   } finally { await bob.close(); }
 
   await page.goto("/projects/" + id);
@@ -75,6 +78,20 @@ test("concurrent capture retries and organization converge without accepting rec
   await error(await http.post(accept, { headers: { ...headers, "Idempotency-Key": randomUUID() }, data: approval }), 409, "alreadyAccepted");
   await page.reload();
   await expect(page.getByRole("heading", { name: "Reviewed PostgreSQL" })).toBeVisible();
+  const reopened = await browser.newContext({baseURL});
+  try {
+    const sameOwner = await reopened.newPage();
+    await sameOwner.goto("/login");
+    await signIn(sameOwner,account);
+    await sameOwner.goto("/projects/" + id);
+    await expect(sameOwner.getByRole("heading",{name:"Reviewed PostgreSQL"})).toBeVisible();
+    const generationRequests: string[] = [];
+    sameOwner.on("request",request=>{ if (request.url().endsWith("/organize")) generationRequests.push(request.url()); });
+    await sameOwner.getByRole("tab",{name:"Capture History"}).click();
+    await sameOwner.getByRole("button",{name:"Open saved review"}).click();
+    await expect(sameOwner.getByText("Proposal accepted.",{exact:true})).toBeVisible();
+    expect(generationRequests).toEqual([]);
+  } finally { await reopened.close(); }
   const another = await http.post(history, { headers: { ...headers, "Idempotency-Key": randomUUID() }, data: { rawText: "Provider outage fixture" } });
   expect(another.status()).toBe(201);
   const failed = (await another.json()).data;

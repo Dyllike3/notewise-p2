@@ -39,7 +39,7 @@ begin
     perform public.review_capture(parent,cap.id,gen_random_uuid(),'accept',items);
     raise exception 'Duplicate approval';
   exception when sqlstate 'PT409' then null; end;
-  perform public.review_capture(parent,cap.id,gen_random_uuid(),'review',jsonb_build_array(jsonb_build_object('action','reject','expectedVersion',1,'proposalId',props->1->>'id')));
+  perform public.review_capture(parent,cap.id,gen_random_uuid(),'review',jsonb_build_array(jsonb_build_object('action','reject','expectedVersion',1,'proposalId',props->1->>'id')),1);
   begin
     perform public.review_capture(parent,cap.id,gen_random_uuid(),'accept',jsonb_build_array(fields || jsonb_build_object('suggestionId',props->1->>'id')));
     raise exception 'Accepted rejected item';

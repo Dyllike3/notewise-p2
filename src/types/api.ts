@@ -145,3 +145,19 @@ export type ReevaluateRecordResponse = {
     suggestion: (ProposedChange & { reason: string; sourceRecordIds: UUID[] }) | null;
   };
 };
+
+// Issue #4 organizations are single-Capture historical runs in the v2 API.
+export type TopicChoice = { kind: "unassigned" } | { kind: "existing"; topicId: UUID }
+  | { kind: "candidate"; name: string };
+export type CaptureProposal = {
+  id: UUID; projectId: UUID; captureId: UUID; kind: "create"; createdAt: Timestamp;
+  version: number; catalogVersion: number; status: "pending" | "accepted" | "rejected";
+  typeLocked: boolean; reason: string; evidence: {source: { kind: "capture"; id: UUID }; recordVersion: null; excerpt: string}[];
+  after: Omit<RecordContent, "topic"> & { topic: TopicChoice };
+};
+export type ReviewCaptureRequest = { path: ProjectPath & {runId: UUID}; headers: RetryHeaders;
+  body: { expectedCatalogVersion: number; items: ({proposalId: UUID; expectedVersion: number} & (
+    | {action: "reject"} | ({action: "accept"; fields: Omit<RecordContent, "topic"> & {topicId: UUID | null}} & ReviewFlags)
+  ))[] } };
+export type ReviewCaptureResponse = {data: { proposalId: UUID; status: "accepted" | "rejected"; recordId: UUID | null }[]};
+export type ListCaptureProposalsResponse = Page<CaptureProposal>;
