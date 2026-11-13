@@ -1,6 +1,6 @@
-# NoteWise P2 API contract · v1 draft
+# NoteWise P2 API contract
 
-This draft describes the interface the frontend will call and the backend will implement. The TypeScript wire types are in `src/types/api.ts`. The source requirements are AGENTS.md, PROJECT-PLAN.md, docs/PRD.md, docs/ARCHITECTURE.md and docs/UI-FLOWS.md. The final section identifies draft choices for partner approval. OpenAPI publication follows implementation.
+Issue #4 implements the v1 Project collection/item, Capture collection and per-Capture organize routes. The six v1 Record, acceptance and re-evaluation operations below are specified for future implementation. [Shared TypeScript types](../src/types/api.ts) describe v1. The project-wide v2 extension at the end is proposed. Keep the two interfaces distinct in clients and published OpenAPI.
 
 ## Common HTTP rules
 
@@ -544,11 +544,135 @@ Request · `ReevaluateRecordRequest`
 | New context suggests a topic; a user edits the target before approval | Re-evaluation alone leaves the original record intact. Applying the old baseVersion returns 409; reload the record and request a fresh proposal if still eligible. |
 | User rejects everything, deletes a record or deletes the project | Rejection saves no records. Deleting one record retains its source capture. Confirmed project deletion removes its contents. |
 
-## Partner review before implementation
+## Project-wide v2 extension (proposed)
 
-The two developers should freeze the following draft choices together. They are specified above so mocks and backend tests can already use the same examples.
+Paths below are relative to `/api/v2/projects/{projectId}`. Keep every v1 path, status, success shape, free-text Topic projection and replay rule above. All v2 operations inherit the v1 cookie, CSRF, private cache, ownership, validation and error rules. A GET never calls the model. Use a GET to reopen Review, even though the legacy organize POST can reuse a saved result.
 
-- **Wire conventions.** Confirm the success/error envelopes, field limits, cursor pagination, search fields, deletion confirmation query and version checks. The architecture's 5000-character capture limit was illustrative.
-- **Review lifetime.** Confirm one successful organization set per capture, stable proposal IDs, local rejection, replay retention until parent deletion, and atomic batch approval. The illustrative database schema needs durable proposal identity, consumed-ID uniqueness, replay receipts and a record version (or equivalent guarantees). No storage schema is prescribed here.
-- **Locks and decisions.** General empty results and single-item locked organization both appear in the requirements. This draft uses exactly one on initial successful locked organization, and allows zero outstanding after acceptance. The user's locked-Decision clarification makes explicit human affirmation the source of a *new* decision when the input is tentative. Confirm the review wording and explicit per-record unlock behavior with both partners.
-- **AI budgets.** The API exposes 429 with Retry-After; agree on numeric per-user quotas and provider timeouts before enabling live AI. They are deployment settings and do not change request shapes.
+### Proposed TypeScript wire types
+
+Use the existing v1 primitives. These declarations describe the planned client interface. All IDs and timestamps use v1 formats. Versions are positive integers issued by the server.
+
+```ts
+import type { UUID, Timestamp, RecordItem, RecordType } from "../src/types/api";
+
+type One<T> = { data: T };
+type Page<T> = { data: T[]; nextCursor: string | null };
+type Paging = { cursor?: string; limit?: number };
+type Topic = { id: UUID; projectId: UUID; name: string; version: number };
+type Catalog = { version: number; maxActive: number; topics: Topic[] };
+type TopicChoice = { kind: "unassigned" } | { kind: "existing"; topicId: UUID }
+  | { kind: "candidate"; name: string };
+type OverviewRecord = RecordItem & { topicId: UUID | null };
+type EntityRef = { kind: "capture" | "record"; id: UUID };
+type Evidence = { source: EntityRef; recordVersion: number | null; excerpt: string };
+type Scope = { mode: "new" | "all" } | { mode: "selected"; targets: EntityRef[] };
+type StartRun = { scope: Scope; includeRecordContext: boolean };
+type Target = { ref: EntityRef; baseVersion: number | null;
+  outcome: "pending" | "proposed" | "empty" | "reused" | "stale" | "deleted" };
+type Run = { id: UUID; projectId: UUID; mode: Scope["mode"]; includeRecordContext: boolean;
+  createdAt: Timestamp; version: number; generation: "queued" | "running" | "failed" | "finished";
+  totalTargets: number; completedTargets: number; pendingProposals: number;
+  lastError: "aiUnavailable" | "invalidAiOutput" | "rateLimited" | null };
+type Fields = Pick<RecordItem, "title" | "body" | "type">;
+type Base = { id: UUID; projectId: UUID; createdAt: Timestamp; version: number;
+  catalogVersion: number; reason: string; evidence: Evidence[];
+  status: "pending" | "accepted" | "rejected" | "stale"; typeLocked: boolean };
+type Proposal = Base & (
+  | { kind: "create"; captureId: UUID; after: Fields & { topic: TopicChoice } }
+  | { kind: "update"; recordId: UUID; baseVersion: number; before: OverviewRecord;
+      after: Fields & { topic: TopicChoice } });
+type ReviewItem = { proposalId: UUID; expectedVersion: number } & (
+  | { action: "reject" }
+  | { action: "accept"; fields: Fields & { topicId: UUID | null };
+      confirmDecision?: true; unlockType?: true });
+type Review = { expectedCatalogVersion: number; items: ReviewItem[] };
+type ReviewResult = { proposalId: UUID; status: "accepted" | "rejected"; recordId: UUID | null };
+type CreateTopic = { name: string; expectedCatalogVersion: number };
+type RenameTopic = CreateTopic & { expectedVersion: number };
+type MergePair = { destinationId: UUID };
+type MergePreview = MergePair & { sourceId: UUID; affectedRecords: number;
+  expectedCatalogVersion: number; previewToken: string };
+type ConfirmMerge = MergePair & { expectedCatalogVersion: number; previewToken: string; confirm: true };
+type MapLegacy = { legacyLabel: string; topicId: UUID; expectedCatalogVersion: number };
+type LegacyLabel = { label: string; recordCount: number };
+type Summary = { id: UUID; createdAt: Timestamp; stale: boolean;
+  coverage: { considered: number; eligible: number };
+  claims: { text: string; evidence: Evidence[] }[] };
+type Grouping = "type" | "topic";
+type Reevaluate = { expectedVersion: number };
+type ReevaluateResult = { recordId: UUID; baseVersion: number; runId: UUID;
+  proposalId: UUID | null };
+```
+
+### Operations
+
+| Method and relative URL | Query or JSON body | Success |
+|---|---|---|
+| GET `/topics` | None | 200 `One<Catalog>` |
+| POST `/topics` | `CreateTopic` | 201 `One<Catalog>`. Approve a primary Topic. |
+| PATCH `/topics/{topicId}` | `RenameTopic` | 200 `One<Catalog>` |
+| GET `/topics/{topicId}/merge-preview` | `MergePair` query | 200 `One<MergePreview>` |
+| POST `/topics/{topicId}/merge` | `ConfirmMerge` | 200 `One<Catalog>` |
+| GET `/legacy-topic-labels` | `Paging` query | 200 `Page<LegacyLabel>` |
+| POST `/legacy-topic-labels/map` | `MapLegacy` | 200 `One<{mappedRecords: number}>` |
+| POST `/runs` | `StartRun` | 201 `One<Run>`. Freeze targets without calling the provider. |
+| GET `/runs` | `Paging` query | 200 `Page<Run>` including historical single-Capture runs |
+| GET `/runs/{runId}` | None | 200 `One<Run>` |
+| GET `/runs/{runId}/targets` | `Paging` query | 200 `Page<Target>` |
+| POST `/runs/{runId}/advance` | `{expectedVersion: number}` | 200 `One<Run>` after one checkpoint or if already finished |
+| GET `/runs/{runId}/proposals` | `Paging` query with optional `status` from `Proposal` | 200 `Page<Proposal>` |
+| POST `/runs/{runId}/review` | `Review` | 200 `One<ReviewResult[]>` in request order |
+| POST `/records/{recordId}/re-evaluate` | `Reevaluate` | 200 `One<ReevaluateResult>`. Explicit paid request, persists the proposal or empty outcome. |
+| GET `/overview` | `Paging` query plus required `groupBy: Grouping` | 200 `Page<OverviewRecord>` |
+| GET `/summary` | None | 200 `One<Summary \| null>` |
+| POST `/summary/refresh` | No body | 200 `One<Summary>`, possibly with empty claims |
+
+### Mutation and read semantics
+
+**Retries and errors.** Require a UUID `Idempotency-Key` on every v2 mutation. Scope receipts to owner, Project, operation and path parent. Compare normalized bodies, replay the same status and object on identical successful requests and return 409 `idempotencyConflict` for changed payloads. Check authorization before replay, then receipts before version checks. Retain receipts for the parent lifetime. Concurrent in-flight calls can return 409 `operationInProgress` with `Retry-After`. Serialize conflicting operations. Use the shared v1 error envelope and 400/401/403/404/429/502/503/500 meanings. Additional v2-only 409 codes are `topicLimit`, `topicNameConflict` and `operationInProgress`. Version, outdated evidence, preview and catalog conflicts return 409 `staleVersion`. Previously consumed acceptance returns 409 `alreadyAccepted`. Never accept ownership, generated evidence, arbitrary context, or replacement scope from clients.
+
+**Catalog.** List active Topics by normalized name then ID. Default `maxActive` is four. Unassigned is null, outside the count. Compare trimmed names case-insensitively within each Project. Use 1–120 Unicode code points and reserve the Unassigned display label. Enforce cap, unique names and expected versions under lock. AI tries an existing ID first, then Unassigned or a candidate label. Candidates occupy no slot. To use a candidate, explicitly approve the Topic, reload the catalog and select its ID. Rename preserves ID. Merge requires distinct active IDs and confirmation of an owner-bound preview token covering both versions and the affected Record ID/version set. Changed membership invalidates the preview. Atomically reassign Records, update v1 projections and Record versions, retire the source and increment catalog revision. Preserve Record identity and Capture evidence.
+
+**Legacy mapping.** List unmatched non-null historical Record labels grouped by exact text, sorted by label with a cursor bound to that order. Mapping explicitly assigns the currently matching, unassigned Records in one transaction. Lock/recheck the predicate so concurrent manual assignments survive. Increment affected Record versions. For `OverviewRecord` the `topic` field keeps the v1 projection, including legacy text when `topicId` is null. Use `topicId` for grouping. The [migration plan](ARCHITECTURE.md) covers historical proposals, dual writes and rollback.
+
+**Scope and progress.** New freezes all Captures without a successful organization marker. Selected requires 1–100 unique typed references. Empty/duplicate lists give 400. A foreign or mismatched target rejects the entire request with 404. All snapshots all Captures and accepted Records including older ones. Require affirmative user confirmation in the UI. Optional context adds up to eight same-Project accepted Records per batch and never expands targets. A Capture reuses its canonical first set of create proposals, including empty and consumed results. A targeted Record can yield an update against its snapshotted version. A context-only Record cannot be patched. Return targets in frozen ordinal order, with cursor bound to the run. Limit each batch to eight targets and a configured maximum token count.
+
+Start queued, or finished for zero targets. Advance moves queued/failed → running → running or finished. A provider error records failed. Increment run version on generation state/checkpoint changes. Fetch current state before explicitly retrying a failed checkpoint with a fresh key and version. On a lost acknowledgement first replay the original request. Fence expired leases and discard late results. Completed counts include reused, empty, stale and deleted targets. Earlier checkpoints stay available through failure. Generation completion and pending review are independent. Closing the foreground client stops further dispatch. Reopening reads progress and proposals through GET.
+
+**Review.** Submit 1–100 distinct items belonging to the run. Require displayed catalog revision, current selected Topic IDs, proposal versions and target Record base versions. If the catalog changed since generation, show the current choices for human reconfirmation. Capture create proposals cite the immutable Capture itself. Optional context can inform the choice among approved Topics but cannot supply missing facts. Changed or removed cited Record evidence makes a dependent update stale. Reject stale items at their current proposal version, or start a fresh review for the affected target. Accept or reject submitted items atomically. A conflicting item blocks the whole submission. Preserve status and identity across runs that reference the same Capture proposal. Close pending → accepted/rejected, or pending → stale → rejected. Accepted and rejected are terminal. `recordId` is null on rejection. Skipping sends no decision. v1 local deselection continues to leave a proposal outstanding. v2 rejection persists. The legacy organize response still projects its unaccepted set; a client trying the planned v1 acceptance for a v2-rejected item receives 409 `staleVersion`. All approval paths share the database consumption check.
+
+Use v1 field limits, explicit Decision affirmation and human unlock rules. An accepted patch keeps immutable provenance, preserves untouched fields and increments the version. Clear `taskDone` when a confirmed retype leaves Task. Paginate pending and historical proposals separately using the status filter. Saved proposals and decisions survive browser restarts. Unsubmitted edits remain local.
+
+**Manual re-evaluation.** The v2 action creates a selected, single-Record run and completes one bounded batch under the same mutation key. Only Unsorted Type or null controlled Topic ID is eligible. An already resolved target returns 409 `ineligibleRecord`. Check the expected version at entry and before publication. Read up to eight other recent accepted Records from this owner and Project. Propose only supported changes to unresolved fields. Keep locks intact and try approved Topics first. Store the result, even when empty (`proposalId: null`). Reopen through the run GETs and apply through explicit, versioned review. A provider failure must leave the Record unchanged. Keep the v1 re-evaluation operation and its free-text eligibility/response unchanged.
+
+**Overview and Summary.** Page all accepted Records in v1 deterministic order for either grouping. Clients append pages into groups keyed by Type or approved Topic ID, including null. Summary GET returns null before first refresh. On refresh consider up to 32 recently created Captures/accepted Records (createdAt and ID descending, kind as tiebreaker), using bounded windows and input/output budgets. Report eligible and actually considered source counts. Count a Capture and its derived Records as one lineage toward the minimum of two independent lineages across cited claims. Return empty claims when insufficiently supported. Require an exact excerpt, authorized source ID and, for Records, source version on every claim. Recheck at publication. Preserve previous success on refresh failure. Mark outdated results stale, suppress claims with missing/changed evidence and reapply the minimum-evidence rule on retrieval. Summary refresh writes only its snapshot and receipt.
+
+### Example exchanges
+
+A selected-run request authorizes one Capture. Context can inform its result.
+
+```json
+{"scope":{"mode":"selected","targets":[{"kind":"capture","id":"c0fba961-9b7b-4a82-99fc-8720d53bc747"}]},"includeRecordContext":true}
+```
+
+201 response before any provider work:
+
+```json
+{"data":{"id":"e2653ef3-d581-4871-915f-949082cba2a2","projectId":"44676954-2913-49aa-8ac6-8cccbb48c428","mode":"selected","includeRecordContext":true,"createdAt":"2026-11-13T12:00:00Z","version":1,"generation":"queued","totalTargets":1,"completedTargets":0,"pendingProposals":0,"lastError":null}}
+```
+
+An empty saved proposal page is a valid 200. Reopening repeats only the GET.
+
+```json
+{"data":[],"nextCursor":null}
+```
+
+A stale acceptance returns 409 with zero changes applied.
+
+```json
+{"error":{"code":"staleVersion","message":"This Record changed after the proposal was created. Reload to compare the current version."}}
+```
+
+### Items for engineering review
+
+Confirm proposed endpoint names, numerical batch/selection limits, finite Summary coverage and frontend work packages with the teammate. Set provider budgets, quotas and timeouts for the deployment before enabling live calls. Benchmark the Summary window with multi-Capture Projects. Any change to a shipped v1 response requires separate compatibility review.

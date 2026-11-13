@@ -1,46 +1,32 @@
-# NoteWise P2 — 3-Day Delivery Plan
-**Design freeze:** Tuesday 2026-11-10. **Submission:** Friday 2026-11-13. **Status:** planning proposal until both partners review.
+# NoteWise P2 delivery plan
 
-## Product
-**NoteWise — A Living Project Workspace.** Users create Projects, capture free-form notes/ideas/references over time, optionally suggest or lock a Type, receive AI suggestions for Type + Topic, review each proposal before adding it as an accepted Record, search/edit Records and manually re-evaluate unknown types/topics using newer same-Project context.
+**Submission deadline — Sunday, November 15, 2026.** The delivery target is a deployed Living Knowledge Workspace with authenticated Capture, persistent review and accepted Project knowledge. This plan describes future work and responsibility. Completion, partner confirmation and approval require actual evidence.
 
-**Source of truth:** `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/UI-FLOWS.md`, and the current GitHub Issues. No RAG, PDF upload, study-question generator, summarization workflow, autonomous updates or cross-project retrieval in MVP.
+## Ownership and issue alignment
 
-## Technology
-Next.js + TypeScript + Tailwind CSS; Next.js Route Handlers; Supabase Auth (JWT) + PostgreSQL with RLS; server-only LLM provider; Vitest and Playwright; GitHub Actions multi-stage PR CI/security checks; Vercel previews and production; OpenAPI documentation. Test AI against a mock provider; real API requires configured secret.
+Student A owns core architecture, API, database integrity and migrations, AI organization, controlled Topics, Record acceptance, Project synthesis and manual re-evaluation. Student B's proposed scope is five independently reviewable frontend, documentation, accessibility and testing PRs. Confirm availability and the split directly. [Frontend handoff](docs/FRONTEND-HANDOFF.md) defines a testable deliverable for each PR. Responsibility here does not attribute previous work.
 
-## Sprints and Issue owners (proposed, both partners must confirm)
-| Sprint 1 — Core Workspace | Owner | Estimate |
+| Milestone | Existing issues and estimates | Alignment with the project-wide contract |
 |---|---|---|
-| #1 Bootstrap app, rules, PR CI | A | 3 SP |
-| #2 Postgres, ownership, project APIs | B | 5 SP |
-| #3 JWT auth and protected routes | A | 5 SP |
-| #4 Capture and AI organize endpoint | B | 5 SP |
-| #5 Projects/workspace/capture UI | A | 5 SP |
-| #6 Review Before Save / accepted records | B | 5 SP |
+| 1 · Core Workspace | #1 setup (3 SP), #2 PostgreSQL/Projects (5), #3 auth (5), #4 Capture/AI (5), #5 Workspace UI (5), #6 Review Before Save (5) | Retain existing routes and immutable sources. Extend #6 with durable review retrieval, accepted Records, provenance and controlled Topic selection. |
+| 2 · Context and release | #7 search/filter/edit (3 SP), #8 state/recovery (5), #9 re-evaluation (5), #10 classification and safety (5), #11 OpenAPI/security/deployment (5), #12 E2E/docs/submission (5) | Integrate Overview with #7, runs/recovery with #8, and project synthesis with the release journey. Keep #9 single-Record and manual. Expand #10–#12 verification for scope, evidence, migration and recovery. |
 
-**Sprint 1 exit:** two users have isolated accounts; owner can create a Project, submit a Capture, receive AI suggestions (or mock in automated tests), review/edit/accept Records, and refresh to persistent data.
+Estimates are the existing issue estimates. The new work needs sizing and issue mapping with the teammate. Existing issue text may still describe a per-Capture workflow or earlier owner/date. No remote issue status or ownership changes are implied.
 
-| Sprint 2 — Context & Release | Owner | Estimate |
-|---|---|---|
-| #7 Search, filters and editing | A | 3 SP |
-| #8 State machine and error recovery | B | 5 SP |
-| #9 Manual context-aware re-evaluation | A | 5 SP |
-| #10 Classification grounding and safety tests | B | 5 SP |
-| #11 OpenAPI, CI security and deployment | A | 5 SP |
-| #12 Full E2E, docs, production and submission | B | 5 SP |
+## Core implementation order
 
-**Sprint 2 exit:** deployed user journey: login → Project → Capture → AI Organize → Review Before Save → Search → Re-evaluate, with tests and documentation.
+1. **A · data compatibility and reads (#6, #10).** Start with migration fixtures from Issue #4, including empty sets, old labels and stable IDs. Expand schema/RLS, backfill, mirror v1 publication, then expose provider-free saved review reads. Verify cross-Project denial and rollback before enabling writes.
+2. **A · Topics and acceptance (#6, #7).** Implement bounded catalog, explicit mapping and previewed merge. Add transactional acceptance/rejection with version checks, shared consumed-ID uniqueness, manual Records and stable v1 projections. Verify lock/Decision rules, race conditions and lost acknowledgements.
+3. **A · multi-target organization (#8, #10).** Freeze New/Selected/All scopes, bound batches and context, validate grounded output and checkpoint progress. Prove context cannot become a mutation target. Test interrupted batches, old Records and paid-call-free reopen.
+4. **A · Overview and synthesis (#7, #11, #12).** Expose all accepted Records with grouping, search and edits. Add separately refreshed, cited Project Summary. Verify no Record changes on refresh and handle partial coverage or stale evidence.
+5. **A · manual re-evaluation (#9, #10).** Reuse scoped evidence reads, lock rules and version checks. Limit context to eight recent same-Project accepted Records. Apply only on human confirmation.
+6. **Both · integration and release (#11, #12).** B can build B1–B5 in parallel on fixtures while A delivers each contract. Integrate each real route as it becomes available. Run two-user E2E, multi-page grouping, restart/retry, stale writes and migration regression. Document real outcomes, published OpenAPI, security scans, CI and preview/production verification.
 
-## Short-horizon schedule
-**Tuesday 11/10:** Jointly agree spec, divide work, confirm services & credentials. Create branches/first RED tests; finish Auth/DB scaffolding or identify blockers. Do not use production keys in shared chat.
-**Wednesday 11/11:** Integrate Project CRUD, Capture, AI structured output, Workspace UI and Review flow; PR + peer review as each issue closes.
-**Thursday 11/12:** Re-evaluate, search, robustness, OpenAPI, PR preview, security scans, complete regression and deployment; write missing sprint records honestly.
-**Friday 11/13:** Freeze features. Test production URL in two accounts, rehearse/record ten-minute demo, finish contribution log and each independently authored 300-word reflection, submit one group artifact + individual reflections as directed.
+## Deadline and evidence
 
-## Parallel work & PR discipline
-Two computers, one repo. A and B make independent branches from fresh main, coordinate contracts before coding. For each Issue: RED test commit → GREEN implementation commit → refactor/verify → PR → real partner review → CI green → merge. Aim for 6 reviewed PRs per partner, exceeding minimum 5, but prioritize actual ownership and course rule compliance. Never retroactively manufacture TDD evidence.
-Do not merge a PR with broken CI or claim unrun tests. If blocked, record blocker and re-scope with instructor rather than falsely marking complete.
+- **Friday, November 13.** Align the contract and delivery split. Prioritize persisted review, acceptance and safe data migration. Verify which services and environments are available.
+- **Saturday, November 14.** Integrate organization scopes, recovery, Overview, Summary and re-evaluation. Run isolated database/provider tests, rehearse the walkthrough and record outstanding blockers.
+- **Sunday, November 15.** Verify CI, preview and production against the full flow. Rehearse the ten-minute demo, collect evidence, and submit the group artifact and individual reflections. If work remains incomplete, identify it accurately.
 
 ## Rubric evidence
 - Two documented GitHub Milestones with >=5 Issues each (manual setup if not yet created); GitHub Project board status.
@@ -50,10 +36,4 @@ Do not merge a PR with broken CI or claim unrun tests. If blocked, record blocke
 - Public documented REST API (authenticated endpoints are still publicly documented), UI/UX, unit/integration/E2E, failing test commit prior to implementation, CI on PR, security scan, PR preview, production deployment, env isolation.
 - README, OpenAPI, architecture and schema diagrams, setup/deployment guide, 10-minute demo, contribution log, independently authored reflections.
 
-## Highest risks
-1. Postgres Auth/RLS setup. Validate a two-user isolation smoke test early.
-2. AI access/key/structured output. Use robust mocked contract in tests and server-side validation; real AI path must work in deployed demo.
-3. CI preview/deployment. Enable at start rather than last day.
-4. Dependency sequencing. Stabilize interface contracts before parallel API/UI work.
-
-**Do not claim completion based on written plan.**
+Each behavioral change needs a genuine failing test commit before implementation, a GREEN commit, and justified refactoring. Both students must make substantive contributions, open their own scoped PRs and submit formal GitHub reviews of the other's work. Track standups when they occur and record actual review links and outcomes. Prioritize a working, safe demonstrated flow. Escalate schedule or scope gaps to the team/instructor.

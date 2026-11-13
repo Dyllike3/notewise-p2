@@ -1,81 +1,50 @@
-# NoteWise — PRD (Product Requirements Document, P2 MVP, 2026-11-10)
+# NoteWise P2 — Living Knowledge Workspace
 
-Status: proposed by Student A; must be reviewed by Student B. Deadline: Friday, November 13, 2026. Do not claim features implemented until verified.
+**Submission deadline — Sunday, November 15, 2026.** This is the product target. The [API contract](API-CONTRACT.md) distinguishes available interfaces from planned ones.
 
-## Product thesis
-NoteWise is a **Living Project Workspace**, not a chat wrapper or traditional Notes app. Its value is incremental capture, typed/topic-tagged records, explicit human acceptance, source provenance, and later manual re-evaluation when new context appears.
+A student can collect messy lecture notes, references and team decisions over several days, then organize the whole Project as their understanding changes. The original wording stays available. The owner decides how accepted knowledge changes.
 
-## Personas and real use cases
-- Student captures messy lecture notes over several days inside `AI Coding Class`.
-- Student collects brainstorms, unresolved architecture questions and team decisions inside a software Project.
-- Student adds meeting notes and eventually re-evaluates an older unknown topic using newer context.
+## Workspace
 
-## MVP Scope (MUST)
-1. Secure sign-up, sign-in and sign-out; each user sees only own Projects.
-2. Project CRUD: create, list, rename, delete with confirmation; each Project holds Captures and Records.
-3. Quick Capture: input free-form plain text; optional Type Hint (Auto Detect, Preferred Type, Locked Type); save raw capture before AI work to avoid loss.
-4. AI Organize: propose 0–6 atomic Records with Type, Topic, title, content and source excerpt. Suggestions remain unaccepted until review.
-5. Review Before Save: edit, accept or reject each suggestion; only accepted records enter Workspace. Keep raw capture history regardless of whether suggestions are rejected.
-6. Workspace: list and filter records by Type, Topic and keyword; manually edit record Type/Topic/content; allow manual record creation for non-AI fallback.
-7. Manual Re-evaluate: for an Unsorted Record or any record with Unknown Topic, use recent same-Project context to suggest a new Type/Topic; require review before updating.
-8. Professional responsive UI; loading/empty/error/retry states; protected documented API; PostgreSQL persistence; unit/integration/E2E testing, CI, preview and production deployment.
+- Each signed-in user can create, list, rename and delete their own Projects. Confirm Project deletion and explain that its contents will be removed. Verify ownership even on direct links.
+- Quick Capture saves free-form text first. Auto Detect lets the classifier choose a Type. Preferred Type is advisory. Locked Type preserves the selected Type and yields one grounded initial proposal covering the full Capture. On save failure retain the draft. On AI failure offer retry or manual Record creation linked to the saved Capture. Standalone manual Records can have no Capture.
+- Accepted Records have exactly one Type from `idea`, `question`, `decision`, `task`, `reference` and `unsorted`. Topic describes the subject independently. A Reference can be Unassigned.
+- Each Project starts with an empty Topic catalog. Default maximum is four active, user-approved primary Topics. Unassigned represents no Topic and occupies no slot. AI must try the existing catalog first. It may suggest a flat label for review when no Topic fits. Only the user can approve a new Topic, rename one or confirm merging one into another. Merging changes Topic assignments and preserves every Record.
 
-## Information model
-**Type** describes information role, exactly one of:
-- Idea: tentative proposal or possibility.
-- Open Question: explicitly unresolved uncertainty.
-- Decision: explicit choice made, never inferred from `maybe`.
-- Task: actionable step; completion is separately tracked.
-- Reference: facts, lecture notes, requirements, URLs or context.
-- Unsorted: the role is unclear; user may keep it without invented classification.
+## What organization may change
 
-**Topic** describes subject matter, independent of Type. It is an optional short plain-text field; null means Unknown Topic. No taxonomy maintenance or vector embedding in MVP.
+| Owner action | Modification scope available for review | Context scope |
+|---|---|---|
+| Organize New | Saved Captures without a successful first organization, including previous failures. A successful empty result counts as processed. | Owner can include relevant accepted Records from this Project. |
+| Organize Selected | Explicitly selected Captures and/or accepted Records. Only selected Records are eligible for proposed edits. | Eligible evidence can include other same-Project Records. |
+| Reorganize All | Snapshot of all saved Captures and accepted Records, including older Records. Show counts and ask for confirmation before starting. | Same-Project evidence and catalog, read in bounded batches. |
 
-A Record can be `Reference + Unknown Topic`, `Idea + Agent Design`, or `Unsorted + Authentication` when appropriate. 'Unsorted' is a Type, not merely a missing Topic.
+Reading a Record as evidence grants no permission to edit it. Later arrivals belong to a later run. A previously organized Capture contributes its saved result and evidence. To reconsider an accepted Record, include that Record in the modification scope. Reorganize All can suggest new classifications or text changes for older Records. Each edit requires review against its original version.
 
-## Quick Capture & Type Hint
-Input has `raw_text`, `type_hint` (optional) and `hint_mode`:
-- `auto`: AI chooses Type for every proposed item.
-- `prefer`: user suggests a Type; AI may propose others with rationale.
-- `locked`: user's Type is authoritative. For MVP, preserve capture as one suggestion of that Type; do not split mixed text into incorrectly typed items. User can manually split/change later.
-If Type is not selected, use `auto`. Topic may be AI-suggested but user always approves it.
+## Review and recovery
 
-## Review Before Save semantics
-1. `Capture` saves raw text immediately on submit (recoverable if API fails).
-2. AI receives raw capture with hint and small same-Project context set.
-3. AI response is validated as structured data. It may return an empty list; it cannot generate invented work merely to fill categories.
-4. UI displays suggested cards with Type dropdown, Topic text input, title, content, source excerpt. User can Accept, Edit and Accept, or Reject each.
-5. Only accepted reviewed Records are written to the persistent Workspace. Rejected suggestions never become Records. Raw capture remains in History.
-6. AI errors never delete raw text; user can Retry or create a record manually.
-7. Decision label requires explicit evidence in input and user confirmation in Review.
+The server owns the run, target list, progress and proposals. A person starts work and can resume interrupted batches. History and Review reopen from saved data after tab switching, refresh, sign-out/sign-in by the same owner or browser reopening. Opening these views never triggers paid work.
 
-## Manual Re-evaluate
-- An explicit button on Unsorted / Unknown Topic items.
-- Read the selected item and a **bounded** set of up to 8 recent *accepted* records from that same Project and owner; no other user/project context.
-- AI returns a proposed Type and/or Topic plus explanation and source references. Changes are not applied automatically.
-- `locked` original Type is never changed by AI; if Type is locked, suggest Topic only, while the user may explicitly unlock/retype later.
-- If insufficient evidence, return `no_change`. Always preserve original raw capture and link.
+Show each proposed creation or update with its source excerpt, reason and destination. For an update show the existing and proposed values. Users can edit, accept or reject individual proposals, accept a selection or keep only the raw Capture. Skipping leaves an item pending. Rejection is a saved decision in v2. Unsaved form edits are distinct from saved proposals. Applying a stale change requires a fresh review. AI cannot directly mutate accepted Records.
 
-## Critical rules and test cases
-- Input `Maybe use PostgreSQL` → Idea, NOT Decision.
-- Input `We decided to use PostgreSQL` → eligible Decision, pending approval.
-- Input contains only Ideas → no invented Tasks/Questions.
-- Mixed input without locked Type → multiple independent proposals allowed.
-- Locked Type = Idea with mixed text → one Idea suggestion (no forced incorrectly-typed Tasks).
-- Lecture notes with unknown subject → Reference + Unknown Topic (not automatically Unsorted).
-- New lecture note may trigger manual Re-evaluate of previous item; never silently mutate it.
-- If AI returns empty/invalid/off-topic output → no accepted records, recoverable error and original capture preserved.
-- User A cannot access User B's Projects, Captures, Records, AI results, or context.
-- Updating an accepted record must not rewrite historical capture.
+A Capture can yield zero through six grounded suggestions. Reject unsupported claims. “Maybe use PostgreSQL” is an Idea in Auto mode. “We decided to use PostgreSQL” may yield a Decision requiring human confirmation. For a tentative statement locked as Decision, show the original and require the user to affirm they are making the decision now. Ideas alone cannot produce synthetic Tasks or Questions. Mixed unlocked text can split. Mixed text locked as Idea stays one Idea.
 
-## Explicit non-goals for 3-day build
-No PDF import, OCR, RAG, embeddings, live cross-project relationships, automatic background reclassification, knowledge graph, chat agent, custom category creation, rich Markdown editor, notifications or multiuser shared projects. Avoid redesigning MVP after November 10 without strong reason.
+## Overview, Summary and re-evaluation
 
-## Outcome-based acceptance demo
-1. Sign in as User A; create Project 'AI Coding Class'.
-2. Capture an uncertain lecture note with Preferred Type Reference; organize; review; accept Reference with Unknown Topic.
-3. Capture another related note; organize; approve proposed Idea or Reference.
-4. Run Re-evaluate on older Unknown Topic; accept suggested Topic.
-5. Capture 'Maybe add an agent plugin' with Locked Type Idea; verify it cannot become Decision automatically.
-6. Search/filter accepted records; refresh and verify persistence.
-7. Sign in as User B; verify A's records are inaccessible.
+The Overview includes all accepted Records across the Project. Group by Type or by Topic, including Unassigned. Search, filter, edit and mark Tasks done without changing the original Capture. Preserve links from Records to their sources.
+
+Project Summary synthesizes evidence across multiple saved Captures or accepted Records. Show verifiable citations, coverage and freshness. Explain when there is insufficient evidence. Refresh is a separate explicit action that can replace only the saved Summary. A failed refresh preserves the last successful Summary.
+
+Manual Re-evaluate addresses one accepted Record with unresolved Type or Topic. Use up to eight recent accepted Records from the same Project and owner as context. Return a grounded suggestion or no change. Preserve locked Types. Applying a suggestion requires explicit confirmation, a current Record version and an approved Topic for any new assignment.
+
+## Acceptance demo
+
+1. Save two related Captures. Organize New, close the browser, then reopen saved proposals. Confirm the provider call count is unchanged. Accept a Reference with Unassigned Topic and leave another proposal pending.
+2. Approve a primary Topic. Group accepted Records both ways. Verify one Record appears once in either view. Merge two approved Topics after preview and verify both Records and source links survive.
+3. Organize Selected with one Capture and one Record. Use an unselected Record as evidence. Verify it cannot receive a patch. Reorganize All, then edit an older Record manually before accepting its proposed update. Verify the conflict preserves the manual edit.
+4. Read a cited Summary, refresh it, and compare Record versions and classification before and after. Retry a failed batch and a lost acceptance acknowledgement without duplicating Records.
+5. Re-evaluate an unresolved Record after new evidence arrives. Switch users and verify direct links, lists, proposals, context and citations do not disclose the previous user's data.
+
+## Outside the MVP
+
+PDF/OCR ingestion, embeddings, RAG, nested Topics, autonomous background organization, automatic Record merging, chat, cross-Project retrieval and shared multiuser Projects are outside scope.

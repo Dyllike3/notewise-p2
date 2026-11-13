@@ -1,91 +1,48 @@
-# Architecture, Data Contracts and API (P2 MVP)
+# NoteWise P2 architecture
 
-Status: engineering design draft. Implementations and migrations must be created and tested by assigned contributors.
+The Next.js App Router serves authenticated pages and REST Route Handlers. React and Tailwind render the workspace. Handlers verify Supabase session claims, validate origin on writes, authorize the Project and delegate to PostgreSQL under the user's identity. RLS independently limits rows. A server-only adapter submits bounded evidence to the model and validates its response. AI credentials, publication capabilities and service-role keys stay out of the browser. Use deterministic providers in CI and isolate test and production environments.
 
-## Components
-```text
-Browser (Next.js UI / Tailwind)
-    |
-    | Authenticated requests
-    v
-Next.js Route Handlers  ----> Supabase Auth (JWT / cookie session)
-    |                              |
-    | authorization / validation   |
-    v                              v
-Supabase PostgreSQL <--------- RLS owner policies
-    ^
-    |
-Server-only AI adapter ----> AI API (mocked in CI)
-```
+## Baseline at Issue #4
 
-Use `@supabase/ssr` for cookie-based Next.js sessions as appropriate for the installed framework version. Check the user's identity server-side and enforce ownership at both route and row-policy level. Environment variables: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, AI_API_KEY (server only). Never expose service-role keys in browser.
+`20261112000100_workspace.sql` creates owner-scoped Projects, immutable raw Captures and versioned accepted Records. `20261112000200_capture_organization.sql` adds keyed Capture submission, the one-per-Capture `organizations` marker, `capture_suggestions` with stable IDs, ordinal, excerpt and `accepted_at`, restricted publication and per-owner AI accounting. An organization row with zero children is a successful result. The [API contract](API-CONTRACT.md) identifies the available routes. The entities below require future additive migrations.
 
-## Database (minimum)
-```text
-auth.users (Supabase managed)
-  1 ── * projects
-            ├── * captures
-            └── * records  ── 1 captures
-```
+## Storage and ownership
 
-```sql
--- Illustrative schema, not executable migration.
-projects(id uuid pk, owner_id uuid not null, name text not null, description text null, created_at timestamptz, updated_at timestamptz)
-captures(id uuid pk, project_id uuid fk, owner_id uuid not null, raw_text text not null, type_hint text null, hint_mode text not null, created_at timestamptz)
-records(id uuid pk, project_id uuid fk, capture_id uuid fk null, owner_id uuid not null, type text not null, topic text null, title text not null, body text not null, source_excerpt text null, task_done boolean default false, created_at timestamptz, updated_at timestamptz)
-```
+| Proposed entity or extension | Relationships and invariants |
+|---|---|
+| Project Topics | ID, owner, Project, name, normalized name, version, created time and nullable merged-into ID. Project catalog revision serializes changes. Unique active normalized name per Project. Lock the Project row before checking the active cap, creating, renaming or merging. |
+| Record Topic link | Nullable `topic_id` with same-owner/Project composite FK. Keep `records.topic` for v1 projection and legacy labels. Keep Record ID, immutable source link, `type_locked`, task state and optimistic version. |
+| Organization runs | Owner, Project, mode, context choice, frozen scope timestamp, generation state, monotonic version, progress, last safe error. Scope and context policy are immutable. |
+| Run targets and batches | Unique (run, kind, target ID), Capture ID or Record ID and base version. Freeze membership in one database snapshot. Track outcomes including empty, reused, stale and deleted targets. Batch cursor/ordinal, lease, attempt and checkpoint belong to the server. |
+| Saved proposals and membership | Stable ID, creation or update target, proposed fields, catalog and base versions, reason, origin run, review status/version and durable outcome. Multiple runs may reference one canonical Capture suggestion. For a Record edit keep the before image and patch. Evidence rows identify source kind, ID, exact excerpt and Record version where applicable. |
+| Mutation receipts | Unique owner, Project, operation, parent and key. Store normalized request fingerprint and committed response atomically. Unique consumed suggestion identity prevents double acceptance through v1, v2 or overlapping runs, including after deletion of the resulting Record. |
+| Project Summary | Latest successful snapshot, source-set revision, coverage, timestamp, cited claims and their evidence. Strip unavailable evidence and suppress unsupported claims on read. A refresh never receives a Record-write capability. |
 
-All rows are owner-scoped with RLS. Enforce foreign key project consistency, input lengths and allowed type/hint values in application validation and DB constraints. Raw capture text is immutable in MVP; approved record edits are independent.
+Use owner/Project foreign keys on children, including evidence, merged Topics, targets and proposal membership. Authorize parents and descendants for each read, provider input, mutation and receipt replay. Apply RLS and restrict direct authenticated-table grants/RPCs so a browser cannot stage proposals, bypass caps, mutate server-owned scope, forge provenance or write acceptance outside the validated transaction. Check existing grants during migration. Cascade Project deletion through derived data. Deleting an individual Record retains its source Capture and the consumed-ID tombstone. Clear cached React state on identity/Project change. No shared caching of private responses.
 
-## API contracts (document in OpenAPI)
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET/POST | /api/v1/projects | List/create own projects |
-| PATCH/DELETE | /api/v1/projects/{projectId} | Update/delete own project |
-| GET/POST | /api/v1/projects/{projectId}/captures | List/submit own raw captures |
-| POST | /api/v1/captures/{captureId}/organize | Return AI proposed records without persisting them as accepted |
-| GET/POST | /api/v1/projects/{projectId}/records | Filter/list / manually create approved records |
-| POST | /api/v1/captures/{captureId}/accept | Save only explicitly selected/edited proposals |
-| PATCH/DELETE | /api/v1/records/{recordId} | Manually correct/update/remove approved record |
-| POST | /api/v1/records/{recordId}/re-evaluate | Return a proposed Type/Topic patch only |
+## Bounded execution
 
-Responses use documented JSON objects and HTTP 400 validation, 401 unauthenticated, 403/404 unauthorized or missing, 429 for AI rate limits, 502/503 for upstream AI failure. Never send other people's records or keys to LLM.
+1. Snapshot target IDs and accepted Record versions in a short transaction. New enumerates unprocessed Captures using the existing success marker. Selected validates the entire explicit set. All includes older accepted Records. Context is independently authorized and never expands this snapshot.
+2. A foreground advance claims one bounded batch by version and a renewable/expiring lease. No scheduler. Use at most eight targets and eight contextual accepted Records per batch, plus a configured total input/output token budget. Subdivide to fit, retaining exact source boundaries. Never truncate a locked Capture to produce a partial locked proposal. If one target cannot fit, leave a recoverable error. Use exact IDs, a bounded recent-first context query and the approved catalog. No embeddings.
+3. Reserve provider quota per attempt. Call outside the transaction. Validate structured output against target allowlist, fixed Types, lock constraints, Topic choices and source evidence. Verify exact excerpts against authorized inputs, preserve tentative language and reject unsupported claims. Invalid or partial output cannot publish half a batch. A target removed or changed since snapshot is recorded as skipped/stale without writing its Record.
+4. Recheck scope, source versions, catalog and lease on publication. Atomically persist proposals, evidence, empty outcomes and progress. Reuse the first successful Capture result and stable suggestion IDs even when v1 races v2. Capture targets create candidates once. Targeted Records can yield one reviewable update or no change per target per run. Overlapping runs proposing edits use independent base-version checks.
+5. A failed/expired attempt can resume from the last committed checkpoint by explicit action. A lost response is reconciled by reading the run and replaying the same request. An expired lease fences out a late worker. External provider timeouts can incur a second charge on an explicit retry. Budget each attempt and guarantee one published batch outcome.
+6. Accept/reject verifies the saved proposal, scope, evidence, current catalog and Record versions. Commit selected changes, status and receipt together. Concurrent attempts serialize. A stale item blocks the entire submitted acceptance set. Allow rejection of obsolete proposals. Holds on generation never prevent reading already committed results.
 
-## AI response schema (validate server-side; client must not trust model)
-```json
-{
-  "suggestions": [
-    {
-      "title": "Possible custom tool",
-      "body": "Maybe add a custom tool to the agent.",
-      "type": "idea",
-      "topic": "Agent Design",
-      "source_excerpt": "Maybe add a custom tool to the agent.",
-      "reason": "The statement is explicitly tentative."
-    }
-  ]
-}
-```
-The empty array is valid. Type is enum idea/question/decision/task/reference/unsorted; Topic may be null. Limit suggestions (e.g. 6), input length (e.g. 5000 chars), and output size. Require `source_excerpt` to be grounded in raw capture (exact quote or robust verified span). If not grounded, mark needs manual review or reject proposal. No model-controlled database writes.
+## Controlled Topic rollout
 
-For Re-evaluate, return `{ "suggestion": { "type": ..., "topic": ..., "reason": ... } }` or `{ "suggestion": null }` and require user confirmation before PATCH.
+1. **Expand.** Add tables, nullable links and indexes through new migrations. Keep v1 columns, JSON, operations and default results readable. Introduce a shared resolver for v1 and v2 writes. Inventory distinct trimmed legacy labels per owner/Project, including collisions, more than four labels and nulls.
+2. **Backfill identities first.** Import existing successful Capture sets (including empty) as historical runs. Preserve every suggestion ID, accepted marker, lock, excerpt and source. If an accepted Record cannot be unambiguously linked, preserve the consumed marker without inventing a Record link. Make backfill resumable with unique source keys. During rollout ensure reads include results published through v1 after backfill, via transactionally mirroring that same canonical result.
+3. **Map with owner approval.** Null is Unassigned. Present legacy labels as candidate mappings. Until confirmed, v2 groups unmatched values as Unassigned and may show their original text for migration. Never auto-approve a Topic, discard a distinct label or truncate to the first four. Map exact normalized matches to an already approved Topic with owner confirmation for historical rows. An explicit assignment can replace or clear a legacy label.
+4. **Dual read/write.** Future v1 free-text writes resolve an active normalized match or retain the supplied label and null ID without creating a Topic. v2 writes project the approved name (or null) into v1 text. For an unrelated edit retain any untouched legacy value. An approved rename/merge updates the v1 projection and affected Record versions atomically. Keep denormalized original suggestion text and identity for faithful v1 replay. Never infer identity across Projects. See Topic mapping in the [API contract](API-CONTRACT.md).
+5. **Verify and roll back safely.** Test nulls, collisions, over-cap Projects, old/new clients, old IDs, successful empty sets, concurrent writes and v1 filter results. Compare owner-scoped counts, provenance and replay payloads before enabling v2 readers. On rollback route traffic back to v1 while retaining columns, writes and receipts. Any later retirement of free text requires a separately reviewed migration.
 
-## Review screen state
-`idle → submitting_capture → organizing → review_ready → applying → saved`
-Failure: `submitting_capture/organizing/applying → error` with retries. Keep draft and original capture on failure. Disable duplicate submissions. For locked Type, UI must prevent AI override and show explicit override control if the user wants to unlock.
+## Summary and re-evaluation
 
-## Tests
-- Unit: type prompt/enum parsing, validator, locked policy, raw preservation, no_change, acceptance filtering.
-- Integration: project CRUD, capture persistence, AI adapter mocked, accepted records, ownership and RLS.
-- E2E: two users cannot cross-access; capture → organize → edit/accept/reject → filter → re-evaluate → refresh, responsive viewport.
-- CI on each PR: lint + typecheck + unit/integration + Playwright smoke + build + dependency/secret scan; PR preview. Isolate CI from production databases.
-- OpenAPI docs must reflect implemented routes, not aspirational ones.
+Summary generation uses ordered, bounded evidence windows and token limits. The contract specifies coverage so partial input is visible. Validate each cited span and its ownership at publication and retrieval. Capture insertions, accepted Record changes/deletions and referenced Topic changes invalidate freshness. Serialize competing refreshes and publish only a coherent snapshot. Retain the previous Summary on failure. Review and Summary retrieval must never initialize the provider.
 
-## Suggested UI routes
-`/login` for auth.
-`/projects` for project dashboard.
-`/projects/[projectId]` for workspace, Inbox/Records tabs and Capture panel.
-`/projects/[projectId]/captures/[captureId]/review` for organization preview and selective acceptance.
-`/api-docs` for OpenAPI/Swagger.
+Manual Re-evaluate stays a distinct single-Record operation for unresolved Type or Topic. Read up to eight recent same-owner, same-Project accepted Records excluding the target. Return the expected base version and source IDs. Respect Type locks. The owner must explicitly apply a still-current result.
 
-Use readable mobile layout, explicit loading and retry states, keyboard navigation and labels. Avoid rich-text editing, drag/drop and complex charts.
+## Verification before rollout
+
+Vitest covers schema, scope, grounding, empty results, quotas and state transitions. PostgreSQL tests exercise two owners, same-owner cross-Project attempts, direct table/RPC bypass, leases, duplicate acceptance across versions, optimistic conflicts, Topic caps and migration parity. Playwright exercises interrupted runs, paid-call-free reopen, mobile review, stale edits, grouping and cited Summary. Run lint, typecheck, tests, build and security checks on PRs. OpenAPI and deployment evidence should identify implemented routes only.
