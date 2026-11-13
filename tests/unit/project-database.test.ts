@@ -26,7 +26,7 @@ it("applies the migrations to an empty database and enforces workspace ownership
     for (const file of files.filter(n => n.endsWith(".sql")).sort()) {
       await db.exec(await readFile(path.join(dir, file), "utf8"));
     }
-    for (const suite of ["ownership", "captures", "review", "topics", "runs"]) {
+    for (const suite of ["ownership", "captures", "review", "topics", "runs", "summary"]) {
       await expect(db.exec(await readFile("tests/database/" + suite + ".sql", "utf8"))).resolves.toBeDefined();
     }
   } finally {
