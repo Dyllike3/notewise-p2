@@ -19,7 +19,7 @@ async function openWorkspace(page: Page) {
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/i);
 }
 
-test("distinguishes account projects from temporary capture and record data", async ({ page }) => {
+test("distinguishes account projects and captures from temporary record data", async ({ page }) => {
   await page.goto("/projects");
   await expect(page.getByText("No projects yet.", { exact: true })).toBeVisible();
   await expect(page.getByText(/mock data/i)).toBeVisible();
@@ -136,16 +136,11 @@ test("retains the draft and retries an unacknowledged capture exactly once", asy
   await editor.fill(rawText);
   // Model a lost acknowledgement: the write takes effect, but the caller sees
   // an error. Repeating the pending submission must reuse its idempotency key.
-  await page.evaluate(() => {
-    const write = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (key, value) {
-      write.call(this, key, value);
-      if (this === window.sessionStorage) {
-        Storage.prototype.setItem = write;
-        throw new Error("Lost acknowledgement");
-      }
-    };
-  });
+  await page.route("**/api/v1/projects/*/captures", async route => {
+    const saved = await route.fetch();
+    expect(saved.status()).toBe(201);
+    await route.abort("failed");
+  }, { times: 1 });
   await page.getByRole("button", { name: /add capture/i }).click();
   await expect(page.getByRole("alert").filter({ hasText: /capture|retry|try again/i })).toBeVisible();
   await expect(editor).toHaveValue(rawText);

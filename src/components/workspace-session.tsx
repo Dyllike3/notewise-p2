@@ -12,7 +12,7 @@ export function WorkspaceSession({ userId, children }: { userId: string; childre
   const [state, action, pending] = useActionState<AuthFeedback, FormData>(signOut, {});
   return <WorkspaceContext.Provider key={userId} value={client}>
     <div className="workspace-width flex flex-wrap items-center justify-end gap-4 pt-3">
-      <span className="mock-notice">Projects saved to your account · Captures and records use mock data in this tab</span>
+      <span className="mock-notice">Projects and captures saved to your account · Records use mock data in this tab</span>
       <form action={action}>
         <button className="cursor-pointer underline" disabled={pending}>{pending ? "Signing out…" : "Sign out"}</button>
         {state.error && <p role="alert">{state.error}</p>}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useRef, useState, type KeyboardEvent } from "react";
 import { useWorkspaceClient } from "./workspace-context";
 import { allPages, useProjects, useWorkspaceData } from "./workspace-data";
+import { OrganizeCapture } from "./organize-capture";
 import QuickCapture from "./quick-capture";
 import { hintLabels, typeLabels } from "../workspace-fields";
 
@@ -39,6 +40,7 @@ function CaptureHistory({ projectId, revision }: { projectId: string; revision: 
         <span>{hintLabels[capture.hintMode]}{capture.typeHint && " · " + typeLabels[capture.typeHint]}</span>
       </div>
       <p className="raw-text">{capture.rawText}</p>
+      <OrganizeCapture captureId={capture.id} />
     </li>
   ))}</ol>;
 }

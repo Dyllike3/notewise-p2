@@ -1,0 +1,21 @@
+// A loopback-only Chat Completions fixture. No external requests or credentials.
+import { createServer } from "node:http";
+
+createServer(async (req, res) => {
+  if (req.method === "GET" && req.url === "/health") { res.writeHead(200).end(); return; }
+  if (req.method !== "POST" || req.url !== "/v1/chat/completions") { res.writeHead(404).end(); return; }
+  try {
+    let json = "";
+    for await (const chunk of req) json += chunk;
+    const { messages } = JSON.parse(json);
+    const { rawText } = JSON.parse(messages[1].content);
+    if (rawText === "Provider outage fixture") { res.writeHead(503).end(); return; }
+    const suggestions = rawText.trim() === "Maybe use PostgreSQL." ? [{
+      type: "idea", topic: null, title: "PostgreSQL", body: rawText.trim(),
+      sourceExcerpt: rawText.trim(), reason: "Tentative wording.",
+    }] : [];
+    res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify({ suggestions }) } }],
+    }));
+  } catch { res.writeHead(400).end(); }
+}).listen(3188, "127.0.0.1");

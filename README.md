@@ -1,6 +1,6 @@
 # NoteWise
 
-NoteWise is a living project workspace. Sign in at `/login` to open the Projects Dashboard. Supabase handles identity. Projects are saved to Supabase PostgreSQL and follow the account across tabs and sign-ins. Captures and records in the current UI use temporary, account-scoped mock storage in this tab. Signing out clears that temporary content.
+NoteWise is a living project workspace. Sign in at `/login` to open the Projects Dashboard. Supabase handles identity. Projects and original captures are saved to Supabase PostgreSQL. Organize a saved capture from Capture History to see read-only proposals. The Records panel still uses tab-local mock data pending the review workflow.
 
 ## Local development
 
@@ -29,7 +29,7 @@ Auth cookies are host-only and HTTP-only, with SameSite=Lax and Secure in produc
 
 ## Workspace database
 
-The versioned SQL under `supabase/migrations/` creates the Projects, Captures and Records tables, owner policies, foreign keys and indexes. The project API verifies cookie-session claims and scopes each read or mutation to that owner. Authenticated database clients can edit project names and descriptions. Capture and record writes are reserved for later issues. Project deletion cascades to its contents.
+The versioned SQL under `supabase/migrations/` creates the Projects, Captures and Records tables, owner policies, foreign keys and indexes. The project API verifies cookie-session claims and scopes each read or mutation to that owner. Authenticated database clients can edit project names and descriptions. Capture creation uses a project-scoped submission key. Record writes remain reserved for the review workflow. Project deletion cascades to its contents.
 
 For a fresh disposable stack, `supabase start` from the repository root applies the migrations. For an existing disposable local stack, run `npx --yes supabase@3.1.0 migration up --local`. Run the PostgreSQL checks from a shell with input redirection:
 
@@ -48,6 +48,27 @@ npx --yes supabase@3.1.0 db push
 ```
 
 The Supabase Data API must be enabled with the public schema exposed. The app uses the project URL and publishable key already configured for Auth. [Supabase database migrations](https://supabase.com/docs/guides/deployment/database-migrations)
+
+## Capture organization setup
+
+Saving and reading a capture only require the existing Supabase configuration and the additive capture migration. The Organize action is separate. The first successful result, including an empty list, is stored for that capture. Retrying returns outstanding proposals with stable IDs. A failed request leaves the original text in history.
+
+To enable AI in a development deployment:
+
+1. Review and apply the pending migration using the database steps above. Configure the server with **AI_BASE_URL** (the provider's HTTPS API base, typically ending in `/v1`), **AI_MODEL**, and **AI_API_KEY**. Choose a model offering Chat Completions with strict JSON Schema structured output and an 8192-token output budget. Loopback HTTP is supported for local provider development.
+2. Generate a random high-entropy **AI_WRITE_SECRET** (at least 32 random bytes, encoded as hex). Store the string only in the app's server-side environment. Compute the SHA-256 digest of its exact UTF-8 representation, without a newline. With a database administrator, install **only the 64-character hexadecimal digest** in the target database:
+
+   ```sql
+   insert into notewise_private.organization_writer(singleton, digest)
+   values (true, decode('<hex SHA-256 digest>', 'hex'))
+   on conflict (singleton) do update set digest = excluded.digest;
+   ```
+
+   Use HTTPS for hosted Supabase. The app sends this secret only on its publication and quota RPCs alongside the user's ordinary authenticated session. Keep authorization and custom request headers out of logs. The writer check prevents direct authenticated REST callers from forging proposals. Ownership checks and RLS still apply.
+3. Restart the app. For an explicitly authorized live test, save a short capture, verify history after refresh, then select **Organize capture**. The saved text, hints and up to eight recent same-project accepted record titles/types/topics go to the configured provider. This may incur provider charges. Review the result and confirm that Records is unchanged.
+4. The app limits each account to ten provider calls per minute, times out a call after 25 seconds and caps response size. Validation checks types, exact excerpts, extractive content and explicit classification cues. These conservative checks can reject useful paraphrases and cannot guarantee semantic correctness. Decisions still require later human confirmation.
+
+Playwright uses a loopback-only provider fixture and overrides AI settings for the test server. For local authenticated E2E, use the disposable stack, set **NOTEWISE_TEST_WRITER** to a generated test secret and provision its digest as above in that stack only. CI provisions a fresh test writer automatically.
 
 ## Verification
 

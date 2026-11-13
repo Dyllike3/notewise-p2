@@ -10,5 +10,6 @@ export interface WorkspaceClient {
   deleteProject: Operation<Api.DeleteProjectRequest, Api.DeleteProjectResponse>;
   listCaptures: Operation<Api.ListCapturesRequest, Api.ListCapturesResponse>;
   createCapture: Operation<Api.CreateCaptureRequest, Api.CreateCaptureResponse>;
+  organizeCapture: Operation<Api.OrganizeCaptureRequest, Api.OrganizeCaptureResponse>;
   listRecords: Operation<Api.ListRecordsRequest, Api.ListRecordsResponse>;
 }

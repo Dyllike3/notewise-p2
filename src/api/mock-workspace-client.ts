@@ -205,6 +205,9 @@ export function createMockWorkspaceClient(userId: string, persistedProjects?: Re
         (!keyword || r.title.toLowerCase().includes(keyword) || r.body.toLowerCase().includes(keyword)));
       return page(rows, query, JSON.stringify(["records", path.projectId, query?.type, query?.unknownTopic, topic, keyword]));
     },
+    organizeCapture(): Api.OrganizeCaptureResponse {
+      return fail("aiUnavailable", "AI organization is unavailable in mock storage.");
+    },
     forgetProject,
   } satisfies WorkspaceClient & { forgetProject(id: string): void };
 }
