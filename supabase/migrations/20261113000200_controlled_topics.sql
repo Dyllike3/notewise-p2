@@ -147,6 +147,11 @@ begin
       update public.project_topics set name=name_value,version=version+1 where id=p_source;
       update public.records set topic=name_value where owner_id=actor and project_id=p_project and topic_id=p_source;
     when 'merge' then
+      -- A Record editor may already hold a row lock without touching the
+      -- catalog. Wait for all source rows before reading the preview again.
+      -- The Project lock also prevents newly accepted Records entering the set.
+      perform r.id from public.records r where r.owner_id=actor and r.project_id=p_project and r.topic_id=p_source
+        order by r.id for update;
       if public.topic_merge_preview(p_project,p_source,dest_id)->>'previewToken' <> p_body->>'previewToken' then
         raise exception using errcode='PT409',message='staleVersion'; end if;
       update public.records set topic_id=dest_id,topic=dest.name where owner_id=actor and project_id=p_project and topic_id=p_source;
