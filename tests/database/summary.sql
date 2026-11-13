@@ -67,4 +67,70 @@ declare saved jsonb:=public.read_project_summary('aaaaaaaa-0000-4000-8000-000000
 begin
  if saved->'stale' is distinct from 'true'::jsonb or saved->'claims' is distinct from '[]'::jsonb then raise exception 'Stale citation exposed'; end if;
 end $$;
+-- A saved window is ordered, count-bounded and confined to one Project, even
+-- when the caller also owns newer eligible sources elsewhere.
+do $$
+declare
+ p uuid:='aaaaaaaa-0000-4000-8000-000000000003';
+ other uuid:='aaaaaaaa-0000-4000-8000-000000000002';
+ foreign_source public.captures; work jsonb; saved jsonb; expected jsonb; catalog jsonb; topic_id uuid;
+begin
+ perform set_config('request.headers','{"x-notewise-writer":"isolated-fixture"}',true);
+ for i in 1..35 loop
+   perform public.save_capture(p,gen_random_uuid(),'Reference '||i,'auto',null);
+ end loop;
+ foreign_source:=public.save_capture(other,gen_random_uuid(),'Foreign source','auto',null);
+ work:=public.claim_project_summary(p,gen_random_uuid());
+ select jsonb_agg(id order by created_at desc,id desc) into expected from
+   (select id,created_at from public.captures where project_id=p order by created_at desc,id desc limit 32) recent;
+ if (select jsonb_agg(x#>'{source,id}' order by ord) from jsonb_array_elements(work->'sources') with ordinality s(x,ord))
+   is distinct from expected then raise exception 'Incorrect evidence window or ordering'; end if;
+ begin
+   perform public.publish_project_summary(p,(work->>'lease')::uuid,jsonb_build_array(jsonb_build_object('text','Wrong Project.',
+     'evidence',jsonb_build_array(jsonb_build_object('source',jsonb_build_object('kind','capture','id',foreign_source.id),
+       'recordVersion',null,'excerpt',foreign_source.raw_text)))));
+   raise exception 'Same-owner cross-project citation accepted';
+ exception when sqlstate 'PT502' then null; end;
+ saved:=public.publish_project_summary(p,(work->>'lease')::uuid,'[]');
+ if saved->'coverage' is distinct from '{"considered":32,"eligible":35}'::jsonb then raise exception 'Wrong coverage'; end if;
+ catalog:=public.mutate_topic(p,'create',null,gen_random_uuid(),'{"name":"Books","expectedCatalogVersion":1}');
+ topic_id:=(catalog#>>'{topics,0,id}')::uuid;
+ perform public.manual_record(p,'{"type":"reference","title":"Reading","body":"Reading list.","topic":"Books"}');
+ if public.project_overview(p,null,null,1)#>>'{0,topicId}' is distinct from topic_id::text then raise exception 'Approved grouping key lost'; end if;
+ begin
+   perform 1 from notewise_private.summary_snapshots;
+   raise exception 'Direct snapshot access allowed';
+ exception when insufficient_privilege then null; end;
+end $$;
+
+-- Reopening a stale snapshot keeps supported claims from independent sources.
+do $$
+declare
+ p uuid:='aaaaaaaa-0000-4000-8000-000000000002';
+ c public.captures; r jsonb; work jsonb; claims jsonb:='[]'; saved jsonb;
+begin
+ for i in 1..2 loop
+   c:=public.save_capture(p,gen_random_uuid(),'Observation '||i,'auto',null);
+   claims:=claims||jsonb_build_array(jsonb_build_object('text',c.raw_text,'evidence',jsonb_build_array(
+     jsonb_build_object('source',jsonb_build_object('kind','capture','id',c.id),'recordVersion',null,'excerpt',c.raw_text))));
+ end loop;
+ r:=public.manual_record(p,'{"type":"idea","title":"Schedule","body":"Maybe Friday.","topic":null}');
+ claims:=claims||jsonb_build_array(jsonb_build_object('text','Maybe Friday.','evidence',jsonb_build_array(
+   jsonb_build_object('source',jsonb_build_object('kind','record','id',r->>'id'),'recordVersion',1,'excerpt','Maybe Friday.'))));
+ work:=public.claim_project_summary(p,gen_random_uuid());
+ saved:=public.publish_project_summary(p,(work->>'lease')::uuid,claims);
+ if saved->'claims' is distinct from claims then raise exception 'Missing original claims'; end if;
+ perform public.save_capture(p,gen_random_uuid(),'Another observation','auto',null);
+ saved:=public.read_project_summary(p);
+ if saved->'claims' is distinct from claims or saved->'stale' is distinct from 'true'::jsonb then raise exception 'Unrelated insertion hid supported claims'; end if;
+end $$;
+reset role;
+update public.records set body='Friday is unavailable.' where title='Schedule';
+set local role authenticated;
+do $$
+declare saved jsonb:=public.read_project_summary('aaaaaaaa-0000-4000-8000-000000000002');
+begin
+ if jsonb_array_length(saved->'claims')<>2 or saved#>>'{claims,1,text}' is distinct from 'Observation 2' then
+   raise exception 'Changed evidence did not suppress exactly its own claim'; end if;
+end $$;
 rollback;

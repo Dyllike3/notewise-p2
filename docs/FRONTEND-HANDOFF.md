@@ -50,8 +50,41 @@ Use [summaryClient](../src/api/summary-client.ts) for all three implemented rout
 - `refresh(projectId, key)` sends an explicit, bodyless POST `/summary/refresh`. Generate a UUID once per user action. Retry an unknown outcome with that key. A completed replay acknowledges the original snapshot. GET again for its current display. For `operationInProgress` wait for Retry-After, then GET. An abandoned worker lease expires after 75 seconds. For `staleVersion` reload before requesting another refresh. Generation errors preserve the last successful snapshot.
 - `stale:true` means Project evidence has changed. A stale read drops claims with missing or changed citations and can return zero claims. Link each citation to its `source.kind` and `source.id` and display its exact excerpt. A raw Capture has `recordVersion:null`. A Record citation includes its version. A Capture and Records derived from it share a lineage.
 
-Example saved Summary (illustrative data):
+Example saved Summary
 
 ```json
-{"data":{"id":"cb8499ed-2642-4d92-9cef-a5090742c585","createdAt":"2026-11-13T12:00:00.000000Z","stale":false,"coverage":{"considered":2,"eligible":2},"claims":[{"text":"“PostgreSQL” connects an Idea and a Question.","evidence":[{"source":{"kind":"record","id":"82ca5df4-7801-4ac2-8eed-d1cb58656732"},"recordVersion":1,"excerpt":"Maybe use PostgreSQL."},{"source":{"kind":"record","id":"931e2d7d-cc6b-4e53-bcb1-5fa47b4f3972"},"recordVersion":2,"excerpt":"Will PostgreSQL fit?"}]}]}}
+{
+  "data": {
+    "id": "cb8499ed-2642-4d92-9cef-a5090742c585",
+    "createdAt": "2026-11-13T12:00:00.000000Z",
+    "stale": false,
+    "coverage": {
+      "considered": 2,
+      "eligible": 2
+    },
+    "claims": [
+      {
+        "text": "The project has both an idea and a question about “PostgreSQL”. Idea — “Maybe use PostgreSQL.” Question — “Will PostgreSQL fit?”",
+        "evidence": [
+          {
+            "source": {
+              "kind": "record",
+              "id": "82ca5df4-7801-4ac2-8eed-d1cb58656732"
+            },
+            "recordVersion": 1,
+            "excerpt": "Maybe use PostgreSQL."
+          },
+          {
+            "source": {
+              "kind": "record",
+              "id": "931e2d7d-cc6b-4e53-bcb1-5fa47b4f3972"
+            },
+            "recordVersion": 2,
+            "excerpt": "Will PostgreSQL fit?"
+          }
+        ]
+      }
+    ]
+  }
+}
 ```

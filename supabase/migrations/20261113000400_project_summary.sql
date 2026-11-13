@@ -74,10 +74,10 @@ create function notewise_private.summary_citation(p_project uuid, e jsonb) retur
 language sql stable set search_path='' as $$
  select case when e#>>'{source,kind}'='capture' and e->'recordVersion'='null' then
    (select 'capture:'||c.id from public.captures c where c.project_id=p_project and c.owner_id=auth.uid()
-     and c.id::text=e#>>'{source,id}' and strpos(c.raw_text,e->>'excerpt')>0)
+     and c.id=(e#>>'{source,id}')::uuid and strpos(c.raw_text,e->>'excerpt')>0)
  when e#>>'{source,kind}'='record' then
    (select case when r.capture_id is null then 'record:'||r.id else 'capture:'||r.capture_id end from public.records r
-     where r.project_id=p_project and r.owner_id=auth.uid() and r.id::text=e#>>'{source,id}'
+     where r.project_id=p_project and r.owner_id=auth.uid() and r.id=(e#>>'{source,id}')::uuid
        and to_jsonb(r.version)=e->'recordVersion' and strpos(r.body,e->>'excerpt')>0) end
 $$;
 
