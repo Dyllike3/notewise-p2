@@ -1,0 +1,24 @@
+# Frontend handoff
+
+Student B's five proposed PRs are independent work packages, pending the teammate's confirmation. Student A owns server contracts and integration. Each package can develop against its own typed fixtures at the client boundary and component harness. Each can merge with its integration gated on the corresponding real endpoint. Do not expose a production mock success, introduce a second API model or require another frontend PR to land first.
+
+| PR | Deliverable and issue alignment | Client dependency and independent acceptance test |
+|---|---|---|
+| B1 | Project Overview, grouping and Record navigation (#7) | Read overview and catalog. Fixture with multiple pages, same-Type different-Topic Records and a legacy label. Switch grouping, append pages and verify all IDs appear once. |
+| B2 | Run scope, progress and recovery (#8) | Start/list/get runs, list targets and advance. Inject a failed second batch. Reload, verify zero provider calls until explicit Resume, and show that a context-only Record is excluded from targets. |
+| B3 | Persistent Review and Topic controls (#6, #8) | Read proposals/catalog, review, create/rename/preview/merge and legacy mapping. Compare an old Record patch, confirm a locked Decision, test stale acceptance and retain pending choices on request failure. |
+| B4 | Summary, citations and user-facing workflow documentation (#11, #12) | Read/refresh Summary. Use fixtures for partial coverage, unknown sources, stale and insufficient evidence. Verify opening Summary sends only GET, refresh never calls approval and every displayed claim links to evidence. |
+| B5 | Keyboard/mobile accessibility and journey tests (#10, #12) | Independently exercise current authenticated Capture/workspace surfaces. Add deterministic interaction scenarios for the new interfaces and run the integrated journey when real routes land. Cover focus return, status announcements and account switching. |
+
+## Connect to the API
+
+- Start with [API availability and operation types](API-CONTRACT.md) and the [screen flows](UI-FLOWS.md). v1 Project CRUD, Capture save/list and organize exist on the Issue #4 base. Record acceptance, controlled Topics, project runs, Overview and Summary require backend delivery. Publish implemented routes separately from fixtures.
+- Keep page components independent of transport. Send same-origin cookies, JSON and operation-specific idempotency keys. Parse the success/error envelope. Key reads by authenticated identity, Project, run, filters and cursor. Clear private state on sign-out. Ignore stale responses after navigation.
+- For restoration call list runs → run detail → saved proposals. This also covers legacy organizations after migration. A new run snapshots scope. Advancing it can cost money. Neither navigation nor automatic data revalidation may advance a run or refresh a Summary.
+- Show frozen targets separately from supporting context. In Review use the server-issued proposal ID, proposal version, current catalog version and current approved Topic ID. Send only changed user decisions through the review action. Handle 409 by preserving the draft and reloading evidence. A lost response requires same-key replay.
+- Group by `topicId`, including null. Never promote a free-text label into the catalog or group it as an approved Topic. A merge requires a fresh server preview and explicit confirmation. A Summary read or refresh cannot initiate Record edits.
+- Test direct navigation/reopening in an authenticated browser, two accounts, same-owner different Projects, double clicks, connection loss and keyboard/mobile operation. Distinguish mocked tests from real integration results in each PR.
+
+## Delivery agreement
+
+Before wiring real endpoints, A and B should review error examples, empty lists, stale conflicts, cap limits, DTO changes and fixture parity. Use RED → GREEN → REFACTOR evidence for behavior changes. Each contributor opens their own scoped PRs and the other partner provides genuine formal GitHub reviews. Record actual work and blockers only.
