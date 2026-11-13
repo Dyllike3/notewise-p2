@@ -191,3 +191,13 @@ export type UpdateProposal = Omit<CaptureProposal,"kind"|"captureId"|"evidence"|
 export type Proposal = CaptureProposal | UpdateProposal;
 export type Review = ReviewCaptureRequest["body"];
 export type RunPage<T> = Page<T>;
+
+export type ListOverviewResponse = Page<OverviewRecord>;
+export type Grouping = "type" | "topic";
+export type Summary = {
+  id: UUID;
+  createdAt: Timestamp;
+  stale: boolean;
+  coverage: { considered: number; eligible: number };
+  claims: { text: string; evidence: Evidence[] }[];
+};

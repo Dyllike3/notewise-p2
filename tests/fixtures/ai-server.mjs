@@ -7,7 +7,17 @@ createServer(async (req, res) => {
   try {
     let json = "";
     for await (const chunk of req) json += chunk;
-    const { messages } = JSON.parse(json);
+    const { messages, response_format } = JSON.parse(json);
+    if (response_format?.json_schema?.name === "project_summary") {
+      const sources = JSON.parse(messages[1].content);
+      const citations = sources.filter(s => s.text.includes("PostgreSQL")).slice(0, 2)
+        .map(s => ({index: s.index, excerpt: s.text}));
+      const themes = citations.length === 2 ? [{subject: "PostgreSQL", citations}] : [];
+      res.writeHead(200, {"Content-Type":"application/json"}).end(JSON.stringify({
+        choices: [{message: {content: JSON.stringify({themes})}}],
+      }));
+      return;
+    }
     const { rawText } = JSON.parse(messages[1].content);
     if (rawText === "Provider outage fixture") { res.writeHead(503).end(); return; }
     const suggestions = ["Maybe use PostgreSQL.", "Maybe use PostgreSQL. A second note."].includes(rawText.trim()) ? [{
