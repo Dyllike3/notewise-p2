@@ -117,8 +117,8 @@ function validTimestamp(value: unknown): value is string {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 19) === value.slice(0, 19);
 }
 
-export function pageOptions(request: Request, owner: string, collection = "projects") {
-  const query = queryParams(request, ["limit", "cursor"]);
+export function pageOptions(request: Request, owner: string, collection = "projects", filters: string[] = []) {
+  const query = queryParams(request, ["limit", "cursor", ...filters]);
   const rawLimit = query.get("limit") ?? "25";
   const limit = Number(rawLimit);
   if (!/^\d+$/.test(rawLimit) || limit < 1 || limit > 100) invalid("Use a limit from 1 to 100.", "limit");

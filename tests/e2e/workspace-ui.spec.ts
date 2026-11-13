@@ -19,11 +19,11 @@ async function openWorkspace(page: Page) {
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/i);
 }
 
-test("distinguishes account projects and captures from temporary record data", async ({ page }) => {
+test("identifies account-backed projects, captures and accepted records", async ({ page }) => {
   await page.goto("/projects");
   await expect(page.getByText("No projects yet.", { exact: true })).toBeVisible();
-  await expect(page.getByText(/mock data/i)).toBeVisible();
-  await expect(page.getByText(/this (browser )?tab/i)).toBeVisible();
+  await expect(page.getByText(/projects, captures and accepted records are saved to your account/i)).toBeVisible();
+  await expect(page.getByText(/mock data/i)).toHaveCount(0);
 });
 
 test("validates a project name and keeps a created project across refresh", async ({ page }) => {

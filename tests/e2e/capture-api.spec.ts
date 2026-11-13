@@ -11,7 +11,10 @@ test("guests cannot read, save or organize captures", async ({ request }) => {
   const id = randomUUID();
   const history = "/api/v1/projects/" + id + "/captures";
   for (const response of [await request.get(history), await request.post(history),
-    await request.post("/api/v1/captures/" + id + "/organize")]) {
+    await request.post("/api/v1/captures/" + id + "/organize"),
+    await request.post("/api/v1/captures/" + id + "/accept"), await request.get("/api/v1/projects/" + id + "/records"),
+    await request.post("/api/v1/projects/" + id + "/records"), await request.get("/api/v2/projects/" + id + "/runs/" + id + "/proposals"),
+    await request.post("/api/v2/projects/" + id + "/runs/" + id + "/review")]) {
     await error(response, 401, "unauthenticated");
   }
 });
@@ -57,6 +60,9 @@ test("concurrent capture retries and organization converge without accepting rec
     await error(await other.request.get(history), 404, "notFound");
     await error(await other.request.post(history, { headers, data: { rawText } }), 404, "notFound");
     await error(await other.request.post(organize, { headers }), 404, "notFound");
+    await error(await other.request.get("/api/v2/projects/" + id + "/runs/" + capture.id + "/proposals"),404,"notFound");
+    await error(await other.request.get("/api/v1/projects/" + id + "/records"),404,"notFound");
+    await error(await other.request.post("/api/v1/captures/" + capture.id + "/accept", {headers,data:{items:[]}}),404,"notFound");
   } finally { await bob.close(); }
 
   await page.goto("/projects/" + id);
@@ -64,6 +70,31 @@ test("concurrent capture retries and organization converge without accepting rec
   await page.getByRole("button", { name: "Organize capture" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Proposals for review" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "PostgreSQL" })).toBeVisible();
+  const accept = "/api/v1/captures/" + capture.id + "/accept";
+  const approval = { items: [{ suggestionId: proposals[0].id, type: "reference", topic: null, title: "Reviewed PostgreSQL", body: "User edit" }] };
+  const approve = () => http.post(accept, { headers, data: approval });
+  const pair = await Promise.all([approve(), approve()]);
+  for (const response of pair) expect(response.status()).toBe(201);
+  const approved = (await pair[0].json()).data;
+  expect((await pair[1].json()).data).toEqual(approved);
+  expect(approved).toMatchObject([{ captureId: capture.id, title: "Reviewed PostgreSQL", sourceExcerpt: proposals[0].sourceExcerpt }]);
+  await error(await http.post(accept, { headers: { ...headers, "Idempotency-Key": randomUUID() }, data: approval }), 409, "alreadyAccepted");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Reviewed PostgreSQL" })).toBeVisible();
+  const reopened = await browser.newContext({baseURL});
+  try {
+    const sameOwner = await reopened.newPage();
+    await sameOwner.goto("/login");
+    await signIn(sameOwner,account);
+    await sameOwner.goto("/projects/" + id);
+    await expect(sameOwner.getByRole("heading",{name:"Reviewed PostgreSQL"})).toBeVisible();
+    const generationRequests: string[] = [];
+    sameOwner.on("request",request=>{ if (request.url().endsWith("/organize")) generationRequests.push(request.url()); });
+    await sameOwner.getByRole("tab",{name:"Capture History"}).click();
+    await sameOwner.getByRole("button",{name:"Open saved review"}).click();
+    await expect(sameOwner.getByText("Proposal accepted.",{exact:true})).toBeVisible();
+    expect(generationRequests).toEqual([]);
+  } finally { await reopened.close(); }
   const another = await http.post(history, { headers: { ...headers, "Idempotency-Key": randomUUID() }, data: { rawText: "Provider outage fixture" } });
   expect(another.status()).toBe(201);
   const failed = (await another.json()).data;

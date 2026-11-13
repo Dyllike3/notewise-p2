@@ -1,6 +1,6 @@
 # NoteWise
 
-NoteWise is a living project workspace. Sign in at `/login` to open the Projects Dashboard. Supabase handles identity. Projects and original captures are saved to Supabase PostgreSQL. Organize a saved capture from Capture History to see read-only proposals. The Records panel still uses tab-local mock data pending the review workflow.
+NoteWise is a living project workspace. Sign in at `/login` to open the Projects Dashboard. Supabase handles identity. Projects, original Captures and accepted Records are saved to Supabase PostgreSQL. In Capture History, choose **Organize capture** to generate suggestions or **Open saved review** to read existing proposals without an AI request. Edit and accept individual proposals, reject them, or keep the raw Capture. The Records tab also supports manual entry. Apply the additive review migration after the workspace and organization migrations before deploying this UI.
 
 ## Local development
 
