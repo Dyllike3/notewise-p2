@@ -19,11 +19,23 @@ export function json(value: unknown, status = 200) {
 
 type Identity = NonNullable<Awaited<ReturnType<typeof authenticatedUser>>>;
 
+function hasSameOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin || !URL.canParse(origin)) return false;
+  const source = new URL(origin);
+  if (origin !== source.origin || source.protocol !== new URL(request.url).protocol) return false;
+  // NextRequest normalizes loopback IPs to localhost in its URL. Host retains
+  // the authority addressed by the browser, including any non-default port.
+  const host = request.headers.get("host")?.toLowerCase();
+  const defaultPort = source.protocol === "https:" ? "443" : "80";
+  return host === source.host || (!source.port && host === source.hostname + ":" + defaultPort);
+}
+
 export async function projectRequest(request: Request, handle: (user: Identity) => Promise<Response>) {
   try {
     const user = await authenticatedUser("write");
     if (!user) throw new ProjectError(401, "unauthenticated", "Sign in to access projects.");
-    if (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin) {
+    if (request.method !== "GET" && !hasSameOrigin(request)) {
       throw new ProjectError(403, "forbiddenOrigin", "A same-origin request is required.");
     }
     return await handle(user);
