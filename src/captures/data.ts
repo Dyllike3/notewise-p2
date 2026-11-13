@@ -22,7 +22,9 @@ export async function ownedProject(user: Identity, projectId: string) {
   requireRow(data);
 }
 
-export async function captureInput(request: Request): Promise<CreateCaptureRequest["body"]> {
+type CaptureBody = CreateCaptureRequest["body"] & { hintMode: Capture["hintMode"]; typeHint: RecordType | null };
+
+export async function captureInput(request: Request): Promise<CaptureBody> {
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") invalid("Use application/json.");
   let body;
   try { body = await request.json(); } catch { invalid("Invalid JSON body."); }

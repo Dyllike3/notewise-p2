@@ -1,13 +1,10 @@
 // @vitest-environment node
 import { randomUUID } from "node:crypto";
+import { POST } from "../../app/api/v1/captures/[captureId]/organize/route";
 import { expect, it, vi } from "vitest";
 import type { Capture, RecordType } from "../../src/types/api";
 
 vi.mock("server-only", () => ({}));
-// Exercise the public route boundary, including the pre-implementation 404.
-const modules = import.meta.glob<{ POST: (req: Request, ctx: { params: Promise<{captureId: string}> }) => Promise<Response> }>(
-  "../../app/api/v1/captures/*/organize/route.ts",
-);
 const { auth } = vi.hoisted(() => ({ auth: vi.fn() }));
 vi.mock("../../src/auth/server", () => ({ authenticatedUser: auth }));
 const owner = randomUUID();
@@ -16,8 +13,6 @@ const proposal = (text: string, type: RecordType) => ({
 });
 
 async function organize(text: string, output: unknown, hint: Partial<Capture> = {}) {
-  const load = Object.values(modules)[0];
-  if (!load) return new Response(null, { status: 404 });
   const { createClient } = await import("@supabase/supabase-js");
   const row = { id: randomUUID(), owner_id: owner, project_id: randomUUID(), created_at: new Date().toISOString(),
     raw_text: text, hint_mode: hint.hintMode ?? "auto", type_hint: hint.typeHint ?? null };
@@ -38,12 +33,16 @@ async function organize(text: string, output: unknown, hint: Partial<Capture> = 
   vi.stubEnv("AI_BASE_URL", "http://127.0.0.1:9876/v1");
   vi.stubEnv("AI_MODEL", "fixture");
   vi.stubEnv("AI_WRITE_SECRET", "fixture-signing-material");
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ choices: [{ message: { content: JSON.stringify(output) } }] })));
+  vi.stubGlobal("fetch", vi.fn(async () => {
+    if (output instanceof Error) throw output;
+    if (output instanceof Response) return output;
+    return Response.json({ choices: [{ message: { content: JSON.stringify(output) } }] });
+  }));
   try {
     const req = new Request("http://localhost/api/v1/captures/" + row.id + "/organize", {
       method: "POST", headers: { origin: "http://localhost", host: "localhost" },
     });
-    return await (await load()).POST(req, { params: Promise.resolve({ captureId: row.id }) });
+    return await POST(req, { params: Promise.resolve({ captureId: row.id }) });
   } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
 }
 
@@ -78,4 +77,32 @@ it("accepts grounded independent items and rejects an entire invalid batch", asy
     expect((await organize(raw, { suggestions: [mixed[1], bad] })).status).toBe(502);
   }
   expect((await organize(raw, { wrong: [] })).status).toBe(502);
+});
+
+it("rejects decision evidence clipped out of a negated statement", async () => {
+  const result = await organize("We never decided to use PostgreSQL.", {
+    suggestions: [proposal("decided to use PostgreSQL.", "decision")],
+  });
+  expect(result.status).toBe(502);
+});
+
+it("does not turn a nearby action into evidence for an ideas-only body", async () => {
+  const raw = "Maybe use SQL. TODO: compare storage.";
+  const result = await organize(raw, { suggestions: [{ ...proposal("Maybe use SQL.", "task"), sourceExcerpt: raw }] });
+  expect(result.status).toBe(502);
+});
+
+it("maps malformed replies, timeout, provider outage and rate limits to recoverable errors", async () => {
+  for (const [reply, status, code] of [
+    [new Response("not JSON"), 502, "invalidAiOutput"],
+    [Response.json({ choices: [{ message: { content: "[" } }] }), 502, "invalidAiOutput"],
+    [new DOMException("Timed out", "TimeoutError"), 503, "aiUnavailable"],
+    [new Response(null, { status: 500 }), 503, "aiUnavailable"],
+    [new Response(null, { status: 429 }), 429, "rateLimited"],
+  ] as const) {
+    const res = await organize("Original source", reply);
+    expect(res.status).toBe(status);
+    expect((await res.json()).error.code).toBe(code);
+    if (status === 429) expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
+  }
 });

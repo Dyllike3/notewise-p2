@@ -59,6 +59,11 @@ test("concurrent capture retries and organization converge without accepting rec
     await error(await other.request.post(organize, { headers }), 404, "notFound");
   } finally { await bob.close(); }
 
+  await page.goto("/projects/" + id);
+  await page.getByRole("tab", { name: "Capture History" }).click();
+  await page.getByRole("button", { name: "Organize capture" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Proposals for review" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "PostgreSQL" })).toBeVisible();
   const another = await http.post(history, { headers: { ...headers, "Idempotency-Key": randomUUID() }, data: { rawText: "Provider outage fixture" } });
   expect(another.status()).toBe(201);
   const failed = (await another.json()).data;

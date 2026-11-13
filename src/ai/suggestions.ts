@@ -25,14 +25,16 @@ function text(value: unknown, max: number): value is string {
   return typeof value === "string" && !!value.trim() && value.isWellFormed() && !value.includes("\0") && [...value].length <= max;
 }
 
-function classified(type: string, excerpt: string) {
-  if (type === "decision") {
-    return /\b(decided|agreed|resolved|decision\s*:|we chose)\b/i.test(excerpt) &&
-      !/\b(maybe|might|perhaps|could|not|never|haven't|hasn't|if)\b/i.test(excerpt);
-  }
-  if (type === "task") return /\b(todo|to-do|task|must|need(?:s)? to|assigned to|action item)\b/i.test(excerpt);
-  if (type === "question") return /\?\s*$/.test(excerpt.trim()) || /^(who|what|when|why|where|how|should|can|does|is)\b/i.test(excerpt.trim());
-  return true;
+function classified(type: string, body: string, source: string) {
+  if (!["decision", "task", "question"].includes(type)) return true;
+  // Only classify one complete statement as an action/decision/question. A
+  // clipped quote can remove "never" or borrow a cue from a different sentence.
+  const statement = body.trim();
+  if (!source.split(/(?<=[.!?])\s+|[\r\n]+/u).some(s => s.trim() === statement)) return false;
+  if (type === "question") return /\?\s*$/.test(statement);
+  if (/\b(maybe|might|perhaps|could|not|never|if|undecided)\b|n['’]t\b/i.test(statement)) return false;
+  if (type === "decision") return /\b(decided|agreed|resolved|we chose)\b|\bdecision\s*:/i.test(statement);
+  return /\b(todo|to-do|task|must|need(?:s)? to|assigned to|action item)\b/i.test(statement);
 }
 
 export function validateSuggestions(value: unknown, capture: Capture): Proposal[] {
@@ -48,7 +50,7 @@ export function validateSuggestions(value: unknown, capture: Capture): Proposal[
       (topic !== null && !capture.rawText.toLowerCase().includes(topic.trim().toLowerCase()))) badOutput();
     if (capture.hintMode === "locked") {
       if (type !== capture.typeHint || sourceExcerpt !== capture.rawText || body !== capture.rawText) badOutput();
-    } else if (!classified(type, sourceExcerpt)) badOutput();
+    } else if (!classified(type, body, capture.rawText)) badOutput();
     return { type: type as Proposal["type"], topic: topic?.trim() ?? null, title: title.trim(), body, sourceExcerpt, reason: reason.trim() };
   });
 }

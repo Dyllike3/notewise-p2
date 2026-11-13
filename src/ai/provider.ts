@@ -57,8 +57,11 @@ export async function generate(config: ReturnType<typeof providerConfig>, captur
           rawText: capture.rawText, hintMode: capture.hintMode, typeHint: capture.typeHint, context,
         }) }] }),
     });
-    if (response.status === 429) throw rateLimited();
-    if (!response.ok) throw unavailable();
+    if (!response.ok) {
+      await response.body?.cancel();
+      if (response.status === 429) throw rateLimited();
+      throw unavailable();
+    }
     const reply = await readJson(response);
     const content = reply?.choices?.[0]?.message?.content;
     if (typeof content !== "string") badOutput();
