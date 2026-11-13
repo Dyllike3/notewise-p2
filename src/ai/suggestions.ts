@@ -25,7 +25,7 @@ function text(value: unknown, max: number): value is string {
   return typeof value === "string" && !!value.trim() && value.isWellFormed() && !value.includes("\0") && [...value].length <= max;
 }
 
-function classified(type: string, body: string, source: string) {
+export function classified(type: string, body: string, source: string) {
   if (!["decision", "task", "question"].includes(type)) return true;
   // Only classify one complete statement as an action/decision/question. A
   // clipped quote can remove "never" or borrow a cue from a different sentence.

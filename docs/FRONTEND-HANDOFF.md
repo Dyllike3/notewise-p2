@@ -88,3 +88,13 @@ Example saved Summary
   }
 }
 ```
+
+## Manual Record re-evaluation (#9)
+
+After the manual re-evaluation migration, call `runClient.reevaluate(projectId, recordId, {expectedVersion: record.version}, key)` only from the user's Re-evaluate action. The body and same-origin session go to `POST /api/v2/projects/{projectId}/records/{recordId}/re-evaluate`. Show the action for `type === "unsorted" || topicId === null`, including a Record with a legacy label and no approved Topic ID. A locked Type stays fixed.
+
+- The response contains `{data:{recordId,baseVersion,runId,proposalId}}`. A null proposal ID means “No supported change.” Keep the current Record visible.
+- Keep the UUID key with the pending action and reuse it with the same version after a timeout. Respect Retry-After on in-progress responses. A provider failure preserves the Record. Retry explicitly through the same Record operation. On staleVersion reload the Record, retain review edits locally, and require a new action if it remains eligible.
+- Reopen with `runClient.get` and `runClient.proposals`. Show the before/after classification, reason and versioned evidence. Use `runClient.review` for explicit acceptance or rejection. Preserve title, body, locks and provenance in the confirmation. Reject stale proposals or request another re-evaluation. Saving a Capture or opening the screen must only perform the intended save or read.
+- The loopback AI fixture returns no change for “Fragment.” For a proposed Topic use a target with body “Vector clocks track events.” and another accepted Record with body “Vector clocks order events.” assigned to the approved “Distributed systems” Topic. See `tests/e2e/reevaluation.spec.ts`. Student B owns the action, dialog, responsive states and citation navigation.
+- The v1 POST under `/api/v1/records/{recordId}/re-evaluate` uses the legacy free-text eligibility and returns `suggestion` or null without a run ID or receipt key.

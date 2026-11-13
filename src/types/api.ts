@@ -201,3 +201,6 @@ export type Summary = {
   coverage: { considered: number; eligible: number };
   claims: { text: string; evidence: Evidence[] }[];
 };
+
+export type Reevaluate = {expectedVersion: number};
+export type ReevaluateResult = {recordId: UUID; baseVersion: number; runId: UUID; proposalId: UUID | null};
