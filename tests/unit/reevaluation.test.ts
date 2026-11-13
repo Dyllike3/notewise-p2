@@ -78,3 +78,23 @@ it.each([429,503,502])("checkpoints a recoverable error (%i) without a patch",as
   expect(published).toMatchObject({p_patch:null,p_error:status===429?"rateLimited":status===503?"aiUnavailable":"invalidAiOutput"});
   expect(provider).toHaveBeenCalledTimes(status===429?0:1);
 });
+it("rejects a Topic connection supported only by a shared article",()=>{
+  const a={...target,body:"The rollout is delayed."},b={...other,body:"The cafeteria opens.",topic:"Food"};
+  const proposal={...change,topic:"Food",subject:"The",citations:[{index:0,excerpt:a.body},{index:1,excerpt:b.body}]};
+  expect(()=>validateChange({change:proposal},{target:a,context:[b],topics:[{id:topicId,name:"Food"}]},false)).toThrow();
+});
+it("rejects a Decision classification when the target explicitly denies it",()=>{
+  const a={...target,type:"unsorted" as const,typeLocked:false,body:"Nobody decided to cancel the rollout."};
+  const proposal={type:"decision",topic:null,subject:"rollout",citations:[{index:0,excerpt:a.body}]};
+  expect(()=>validateChange({change:proposal},{...inputs,target:a},false)).toThrow();
+});
+it("does not assign an explicitly excluded Topic",()=>{
+  const a={...target,body:"The topic is not Distributed systems."};
+  const proposal={...change,subject:"Distributed systems",citations:[{index:0,excerpt:a.body}]};
+  expect(()=>validateChange({change:proposal},{...inputs,target:a},false)).toThrow();
+});
+it("resolves an unlocked Unsorted Type from its own statement",()=>{
+  const a={...target,type:"unsorted" as const,typeLocked:false,body:"Maybe use vector clocks."};
+  const proposal={type:"idea",topic:null,subject:"vector clocks",citations:[{index:0,excerpt:a.body}]};
+  expect(validateChange({change:proposal},{...inputs,target:a},false)).toMatchObject({type:"idea",topic:null});
+});

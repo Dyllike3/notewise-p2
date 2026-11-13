@@ -3,6 +3,7 @@
 alter table notewise_private.org_runs add column reevaluation_key uuid;
 create index reevaluation_request on notewise_private.org_runs(owner_id,project_id,reevaluation_key)
  where reevaluation_key is not null;
+create index reevaluation_target_lookup on notewise_private.run_targets(target_id,run_id) where kind='record';
 alter table notewise_private.run_updates add column reevaluation_evidence jsonb;
 
 create function notewise_private.reevaluation_inputs(a public.records) returns jsonb
@@ -44,10 +45,10 @@ declare a public.records; r notewise_private.org_runs; receipt jsonb; work jsonb
 begin
  -- Use the same lock order as catalog mutations and review.
  perform 1 from public.projects where owner_id=auth.uid() and id=p_project for share;
- perform pg_advisory_xact_lock(hashtextextended(p_record::text,9));
- select * into a from public.records where id=p_record and project_id=p_project and owner_id=auth.uid() for share;
+ select * into a from public.records where id=p_record and project_id=p_project and owner_id=auth.uid();
  if not found then raise exception using errcode='PT404',message='Resource not found.'; end if;
  if not notewise_private.is_organization_writer() then raise insufficient_privilege; end if;
+ perform pg_advisory_xact_lock(hashtextextended(p_record::text,9));
  if p_expected is null or p_expected<1 then raise exception using errcode='PT400',message='Invalid version.'; end if;
  receipt:=notewise_private.run_replay(p_project,'reevaluate',p_record,p_key,to_jsonb(p_expected));
  if receipt is not null then return jsonb_build_object('result',receipt); end if;
@@ -55,8 +56,21 @@ begin
    where rr.owner_id=auth.uid() and rr.project_id=p_project and rr.reevaluation_key=p_key and t.target_id=p_record;
  if found and not exists(select from notewise_private.run_targets where run_id=r.id and base_version=p_expected) then
    raise exception using errcode='PT409',message='idempotencyConflict'; end if;
+ -- A retry must lock the Run before the Record, like an existing review.
+ if r.id is not null then
+   select rr.* into strict r from notewise_private.org_runs rr where rr.id=r.id for update;
+   -- Publication may have committed while the duplicate waited on the Run.
+   receipt:=notewise_private.run_replay(p_project,'reevaluate',p_record,p_key,to_jsonb(p_expected));
+   if receipt is not null then return jsonb_build_object('result',receipt); end if;
+ end if;
+ select * into a from public.records where id=p_record and project_id=p_project and owner_id=auth.uid() for share;
+ if not found then raise exception using errcode='PT404',message='Resource not found.'; end if;
  if a.version<>p_expected then raise exception using errcode='PT409',message='staleVersion'; end if;
  if a.type<>'unsorted' and a.topic_id is not null then raise exception using errcode='PT409',message='ineligibleRecord'; end if;
+ if exists(select from notewise_private.run_targets t join notewise_private.org_runs rr on rr.id=t.run_id
+   where t.target_id=p_record and t.kind='record' and rr.project_id=p_project and rr.owner_id=auth.uid()
+     and rr.reevaluation_key is not null and rr.lease_until>clock_timestamp()) then
+   raise exception using errcode='PT409',message='operationInProgress'; end if;
  if r.id is null then
    insert into notewise_private.org_runs(owner_id,project_id,mode,include_context,reevaluation_key)
      values(auth.uid(),p_project,'selected',true,p_key) returning * into r;
@@ -84,6 +98,15 @@ begin
    raise exception using errcode='PT409',message='staleVersion'; end if;
  perform 1 from public.projects where id=p_project and owner_id=auth.uid() for share;
  select * into strict t from notewise_private.run_targets where run_id=r.id and ordinal=1;
+ -- Reviewers can target a Record that is context in this run, and vice
+ -- versa. Take these bounded locks in the same UUID order as review.
+ perform s.id from public.records s where s.owner_id=auth.uid() and s.project_id=p_project
+   and (s.id=t.target_id or s.id in (select (x->>'id')::uuid from jsonb_array_elements(r.lease_context) x))
+   order by s.id for share of s;
+ if exists(select from jsonb_array_elements(r.lease_context) x left join public.records s
+   on s.id=(x->>'id')::uuid and s.project_id=p_project and s.owner_id=auth.uid()
+   where s.version is distinct from (x->>'version')::int) then
+   raise exception using errcode='PT409',message='staleVersion'; end if;
  select * into a from public.records where id=t.target_id and project_id=p_project and owner_id=auth.uid() for share;
  if a.version is distinct from t.base_version then raise exception using errcode='PT409',message='staleVersion'; end if;
  if p_patch is not null then
@@ -177,14 +200,16 @@ begin
    end if;
    select * into u from notewise_private.run_updates where run_id=p_run and id=prop for update;
    if not found then raise exception using errcode='PT404',message='Resource not found.'; end if;
-   select * into a from public.records where id=u.target_id and owner_id=auth.uid() and project_id=p_project for update;
-   stale:=a.version is distinct from (u.before_image->>'version')::int;
    if u.reevaluation_evidence is not null then
+     -- Two proposals can cite each other's targets. Acquire the small evidence
+     -- set in UUID order before either transaction takes its target write lock.
      perform source.id from public.records source join jsonb_array_elements(u.reevaluation_evidence) e
        on source.id=(e#>>'{source,id}')::uuid where source.project_id=p_project and source.owner_id=auth.uid()
-       order by source.id for share of source;
-     stale:=stale or notewise_private.reevaluation_sources_stale(u.reevaluation_evidence);
+       order by source.id for no key update of source;
    end if;
+   select * into a from public.records where id=u.target_id and owner_id=auth.uid() and project_id=p_project for update;
+   stale:=a.version is distinct from (u.before_image->>'version')::int;
+   stale:=stale or notewise_private.reevaluation_sources_stale(u.reevaluation_evidence);
    ver:=u.version+case when stale then 1 else 0 end;
    if u.status='accepted' then raise exception using errcode='PT409',message='alreadyAccepted'; end if;
    if u.status<>'pending' or item->'expectedVersion'<>to_jsonb(ver) or (stale and item->>'action'='accept') then

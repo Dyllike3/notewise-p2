@@ -32,7 +32,7 @@ export function classified(type: string, body: string, source: string) {
   const statement = body.trim();
   if (!source.split(/(?<=[.!?])\s+|[\r\n]+/u).some(s => s.trim() === statement)) return false;
   if (type === "question") return /\?\s*$/.test(statement);
-  if (/\b(maybe|might|perhaps|could|not|never|if|undecided)\b|n['’]t\b/i.test(statement)) return false;
+  if (/\b(maybe|might|perhaps|could|not|never|nobody|no one|if|undecided)\b|n['’]t\b/i.test(statement)) return false;
   if (type === "decision") return /\b(decided|agreed|resolved|we chose)\b|\bdecision\s*:/i.test(statement);
   return /\b(todo|to-do|task|must|need(?:s)? to|assigned to|action item)\b/i.test(statement);
 }

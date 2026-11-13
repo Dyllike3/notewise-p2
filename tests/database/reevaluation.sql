@@ -32,6 +32,8 @@ begin
  if jsonb_array_length(work->'context')<>8 or exists(select from jsonb_array_elements(work->'context') x where (x->>'id')::uuid in (target,foreign_id)) then raise exception 'wrong context scope';end if;
  if work#>>'{context,0,id}' is distinct from ctx::text then raise exception 'wrong recent order';end if;
  begin perform public.claim_reevaluation(p,target,key,1);raise exception 'duplicate lease';exception when sqlstate 'PT409' then if sqlerrm<>'operationInProgress' then raise;end if;end;
+ begin perform public.claim_reevaluation(p,target,gen_random_uuid(),1);raise exception 'overlapping manual reevaluations charged twice';
+ exception when sqlstate 'PT409' then if sqlerrm<>'operationInProgress' then raise;end if;end;
  patch:=jsonb_build_object('type',null,'topic',chosen_topic,'reason','Related vector clocks evidence.','evidence',jsonb_build_array(
  jsonb_build_object('source',jsonb_build_object('kind','record','id',target),'recordVersion',1,'excerpt',cap.raw_text),
  jsonb_build_object('source',jsonb_build_object('kind','record','id',ctx),'recordVersion',1,'excerpt','Vector clocks order events.')));
@@ -52,5 +54,59 @@ begin
  if public.claim_reevaluation(p,target,key,1)->'result' is distinct from result then raise exception 'replay after acceptance';end if;
  perform set_config('request.jwt.claim.sub','bbbbbbbb-0000-4000-8000-000000000001',true);
  begin perform public.claim_reevaluation(p,target,key,1);raise exception 'foreign receipt';exception when sqlstate 'PT404' then null;end;
+end $$;
+
+-- A failed provider checkpoint is recoverable using the original key. The user
+-- can read the failure, but the general advance route cannot broaden its scope.
+select set_config('request.jwt.claim.sub','aaaaaaaa-0000-4000-8000-000000000001',true);
+do $$
+declare p uuid:='aaaaaaaa-0000-4000-8000-000000000002'; target uuid; key uuid:=gen_random_uuid(); work jsonb; retry jsonb; result jsonb;
+begin
+ target:=(public.manual_record(p,'{"type":"unsorted","topic":"Distributed systems","title":"Fragment","body":"Fragment."}')->>'id')::uuid;
+ work:=public.claim_reevaluation(p,target,key,1);
+ perform public.finish_reevaluation(p,(work->>'runId')::uuid,(work->>'lease')::uuid,null,'aiUnavailable');
+ if (public.read_organization_runs(p,(work->>'runId')::uuid,'detail',null,1,null,null,null)->>'generation')<>'failed' then raise exception 'lost failure state';end if;
+ begin perform public.claim_run_checkpoint(p,(work->>'runId')::uuid,gen_random_uuid(),3);
+ raise exception 'generic advance broadened failed re-evaluation';exception when sqlstate 'PT409' then null;end;
+ retry:=public.claim_reevaluation(p,target,key,1);
+ if retry->'runId' is distinct from work->'runId' or retry->'lease'=work->'lease' then raise exception 'wrong retry attempt';end if;
+ begin perform public.finish_reevaluation(p,(work->>'runId')::uuid,(work->>'lease')::uuid,null,null);
+ raise exception 'late worker published';exception when sqlstate 'PT409' then null;end;
+ result:=public.finish_reevaluation(p,(retry->>'runId')::uuid,(retry->>'lease')::uuid,null,null);
+ if result->'proposalId' is distinct from 'null'::jsonb or not exists(select from public.records where id=target and version=1 and type='unsorted') then
+ raise exception 'no-change mutated target';end if;
+ begin perform public.claim_reevaluation(p,target,key,2);raise exception 'mismatched receipt';exception when sqlstate 'PT409' then
+ if sqlerrm<>'idempotencyConflict' then raise;end if;end;
+end $$;
+
+-- Save a proposal citing another Record, then edit only that supporting Record.
+do $$
+declare p uuid:='aaaaaaaa-0000-4000-8000-000000000002'; a jsonb; b jsonb; work jsonb; patch jsonb; saved jsonb;
+begin
+ a:=public.manual_record(p,'{"type":"unsorted","topic":null,"title":"Clocks","body":"Maybe use clocks."}');
+ work:=public.claim_reevaluation(p,(a->>'id')::uuid,gen_random_uuid(),1);
+ b:=work#>'{context,0}';
+ patch:=jsonb_build_object('type','idea','topic',null,'reason','Tentative wording.','evidence',jsonb_build_array(
+   jsonb_build_object('source',jsonb_build_object('kind','record','id',a->'id'),'recordVersion',a->'version','excerpt',a->'body'),
+   jsonb_build_object('source',jsonb_build_object('kind','record','id',b->'id'),'recordVersion',b->'version','excerpt',b->'body')));
+ saved:=public.finish_reevaluation(p,(work->>'runId')::uuid,(work->>'lease')::uuid,patch,null);
+ perform set_config('test.review',saved::text,true);perform set_config('test.source',b->>'id',true);
+end $$;
+reset role;
+update public.records set body='Updated supporting evidence.' where id=current_setting('test.source')::uuid;
+set local role authenticated;
+do $$
+declare p uuid:='aaaaaaaa-0000-4000-8000-000000000002'; saved jsonb:=current_setting('test.review')::jsonb;
+ run uuid:=(saved->>'runId')::uuid; item jsonb:=jsonb_build_object('proposalId',saved->'proposalId','expectedVersion',2,'action','reject');
+begin
+ if public.read_organization_runs(p,run,'proposals','stale',1,null,null,null)#>'{0,id}' is distinct from saved->'proposalId' then
+   raise exception 'Changed context citation still pending';end if;
+ begin
+   perform public.review_organization_run(p,run,gen_random_uuid(),jsonb_build_object('expectedCatalogVersion',2,'items',jsonb_build_array(
+     item||'{"action":"accept","fields":{"type":"idea","title":"Clocks","body":"Maybe use clocks.","topicId":null}}'::jsonb)));
+   raise exception 'Accepted obsolete context';
+ exception when sqlstate 'PT409' then if sqlerrm<>'staleVersion' then raise;end if;end;
+ perform public.review_organization_run(p,run,gen_random_uuid(),jsonb_build_object('expectedCatalogVersion',2,'items',jsonb_build_array(item)));
+ if not exists(select from public.records where id=(saved->>'recordId')::uuid and version=1) then raise exception 'Rejected patch mutated Record';end if;
 end $$;
 rollback;
