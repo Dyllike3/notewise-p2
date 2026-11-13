@@ -10,7 +10,7 @@ createServer(async (req, res) => {
     const { messages } = JSON.parse(json);
     const { rawText } = JSON.parse(messages[1].content);
     if (rawText === "Provider outage fixture") { res.writeHead(503).end(); return; }
-    const suggestions = rawText.trim() === "Maybe use PostgreSQL." ? [{
+    const suggestions = ["Maybe use PostgreSQL.", "Maybe use PostgreSQL. A second note."].includes(rawText.trim()) ? [{
       type: "idea", topic: null, title: "PostgreSQL", body: rawText.trim(),
       sourceExcerpt: rawText.trim(), reason: "Tentative wording.",
     }] : [];

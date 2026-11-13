@@ -6,13 +6,13 @@ import { acceptProposal, manualRecord, rejectProposal } from "../api/review-clie
 import { typeLabels } from "../workspace-fields";
 import { errorMessage } from "./workspace-data";
 
-type Props = {projectId:string; source?:Capture; proposal?:CaptureProposal; onSaved:()=>void};
+type Props = {projectId:string; source?:Capture; proposal?:CaptureProposal; initialTopic?:string; onSaved?:()=>void};
 
-export function ReviewEditor({projectId,source,proposal,onSaved}:Props) {
+export function ReviewEditor({projectId,source,proposal,initialTopic,onSaved}:Props) {
   const after = proposal?.after;
   const locked = source?.hintMode === "locked";
   const [type,setType] = useState<RecordType>(after?.type ?? source?.typeHint ?? "unsorted");
-  const [topic,setTopic] = useState(after?.topic.kind === "candidate" ? after.topic.name : "");
+  const [topic,setTopic] = useState(initialTopic ?? "");
   const [title,setTitle] = useState(after?.title ?? "");
   const [body,setBody] = useState(after?.body ?? source?.rawText ?? "");
   const [confirmed,setConfirmed] = useState(false);
@@ -51,7 +51,7 @@ export function ReviewEditor({projectId,source,proposal,onSaved}:Props) {
         }
       }
       setOutcome(reject ? "Proposal rejected." : "Record saved.");
-      onSaved();
+      onSaved?.();
     } catch (cause) {
       setError(errorMessage(cause,proposal ? "Unable to confirm the review. Retry the same choice or reopen saved review." :
         "Unable to confirm the save. Check Records before submitting again."));

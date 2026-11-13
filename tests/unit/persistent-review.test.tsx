@@ -40,3 +40,31 @@ it("restores the saved proposal after tab switching and a fresh mount using only
   await open();
   expect(requests.filter(url => url.includes("/runs/" + captureId + "/proposals"))).toHaveLength(3);
 });
+
+it("retains edited fields and the approval key after a lost response", async()=>{
+  const {ReviewEditor} = await import("../../src/components/review-editor");
+  const projectId=crypto.randomUUID(), id=crypto.randomUUID();
+  const createdAt=new Date().toISOString();
+  const source={projectId,id,createdAt,rawText:"Maybe use PostgreSQL",hintMode:"locked" as const,typeHint:"decision" as const};
+  const proposal={id:crypto.randomUUID(),kind:"create" as const,projectId,captureId:id,createdAt,status:"pending" as const,
+    version:1,catalogVersion:1,typeLocked:true,reason:"Locked by user",evidence:[],
+    after:{type:"decision" as const,title:"Database",body:source.rawText,topic:{kind:"unassigned" as const}}};
+  const fetcher=vi.fn().mockRejectedValueOnce(new TypeError("lost acknowledgement")).mockResolvedValueOnce(Response.json({data:[]}));
+  vi.stubGlobal("fetch",fetcher);
+  render(<ReviewEditor projectId={projectId} source={source} proposal={proposal}/>);
+  const accept=screen.getByRole("button",{name:"Accept proposal"});
+  fireEvent.change(screen.getByLabelText("Record title"),{target:{value:"User decision"}});
+  fireEvent.click(accept);
+  expect(screen.getByRole("alert").textContent).toMatch(/confirm/i);
+  expect(fetcher).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("checkbox",{name:/making this decision/i}));
+  fireEvent.click(accept);
+  await screen.findByText(/unable to confirm the review/i);
+  fireEvent.click(accept);
+  await screen.findByText("Record saved.");
+  expect(fetcher.mock.calls[0]).toEqual(fetcher.mock.calls[1]);
+  const init=fetcher.mock.calls[0][1];
+  expect(init.headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(JSON.parse(init.body).items).toEqual([{suggestionId:proposal.id,title:"User decision",body:source.rawText,
+    type:"decision",topic:null,confirmDecision:true}]);
+});

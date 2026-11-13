@@ -11,7 +11,10 @@ test("guests cannot read, save or organize captures", async ({ request }) => {
   const id = randomUUID();
   const history = "/api/v1/projects/" + id + "/captures";
   for (const response of [await request.get(history), await request.post(history),
-    await request.post("/api/v1/captures/" + id + "/organize")]) {
+    await request.post("/api/v1/captures/" + id + "/organize"),
+    await request.post("/api/v1/captures/" + id + "/accept"), await request.get("/api/v1/projects/" + id + "/records"),
+    await request.post("/api/v1/projects/" + id + "/records"), await request.get("/api/v2/projects/" + id + "/runs/" + id + "/proposals"),
+    await request.post("/api/v2/projects/" + id + "/runs/" + id + "/review")]) {
     await error(response, 401, "unauthenticated");
   }
 });

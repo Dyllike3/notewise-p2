@@ -22,12 +22,12 @@ export function GET(request: Request, context: RouteContext<"/api/v2/projects/[p
     if (error) throw error;
     const topics = await user.client.from("project_topics").select("id,name").eq("owner_id",user.id).eq("project_id",projectId);
     if (topics.error) throw topics.error;
-    const capture = run.captures as unknown as {hint_mode:string};
+    const capture = run.captures as unknown as {hint_mode:string; projects:{catalog_version:number}};
     const rows: CaptureProposal[] = data.slice(0,limit).map(row => {
       const topic = topics.data.find(t => t.name.toLowerCase() === row.topic?.toLowerCase());
       return {projectId,captureId:runId,id:row.id,createdAt:utc(row.created_at),kind:"create",
         status:row.accepted_at ? "accepted" : row.rejected_at ? "rejected" : "pending", version:row.accepted_at || row.rejected_at ? 2 : 1,
-        catalogVersion:1,typeLocked:capture.hint_mode==="locked",reason:row.reason,
+        catalogVersion:capture.projects.catalog_version,typeLocked:capture.hint_mode==="locked",reason:row.reason,
         evidence:[{source:{kind:"capture",id:runId},recordVersion:null,excerpt:row.source_excerpt}],
         after:{title:row.title,body:row.body,type:row.type,topic: topic ? {kind:"existing",topicId:topic.id} :
           row.topic ? {kind:"candidate",name:row.topic} : {kind:"unassigned"}}};

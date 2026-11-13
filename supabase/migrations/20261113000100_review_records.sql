@@ -9,7 +9,8 @@ alter table public.capture_suggestions
 -- authenticated write grants: a free-text v1 edit cannot allocate a Topic.
 create table public.project_topics (
   id uuid primary key default gen_random_uuid(),
-  owner_id uuid not null, project_id uuid not null, name text not null,
+  owner_id uuid not null, project_id uuid not null, name text not null check (char_length(name) between 1 and 120 and name=notewise_private.trim_text(name)),
+  version integer not null default 1 check (version>0),
   unique(owner_id,project_id,id),
   foreign key(owner_id,project_id) references public.projects(owner_id,id) on delete cascade
 );
@@ -91,7 +92,6 @@ declare
   fields jsonb;
   record_data jsonb;
   proposal_id uuid;
-  seen uuid[] := '{}';
   topic_name text;
   decision text;
 begin
@@ -116,6 +116,13 @@ begin
       (select catalog_version from public.projects where id=p_project and owner_id=auth.uid() for share) then
     raise exception using errcode='PT409',message='staleVersion';
   end if;
+  -- Validate the entire ID list before terminal-state checks. A malformed
+  -- batch remains a validation error even when its first ID was consumed.
+  if exists (
+    select 1 from jsonb_array_elements(p_items) as entry(item)
+    group by (entry.item->>(case p_operation when 'accept' then 'suggestionId' else 'proposalId' end))::uuid
+    having count(*) > 1
+  ) then raise exception using errcode='PT400',message='Duplicate proposal ID.'; end if;
   for item in select value from jsonb_array_elements(p_items) loop
     if p_operation='accept' then
       proposal_id := (item->>'suggestionId')::uuid;
@@ -131,8 +138,7 @@ begin
         raise exception using errcode='PT400',message='Invalid review action.';
       end if;
     end if;
-    if proposal_id is null or proposal_id=any(seen) then raise exception using errcode='PT400',message='Invalid or duplicate proposal ID.'; end if;
-    seen := array_append(seen,proposal_id);
+    if proposal_id is null then raise exception using errcode='PT400',message='Invalid or duplicate proposal ID.'; end if;
     select * into proposal from public.capture_suggestions where id=proposal_id and owner_id=auth.uid() and project_id=p_project and capture_id=p_capture;
     if not found then raise exception using errcode='PT404',message='Resource not found.'; end if;
     if proposal.accepted_at is not null then raise exception using errcode='PT409',message='alreadyAccepted'; end if;

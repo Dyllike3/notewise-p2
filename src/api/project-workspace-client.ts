@@ -3,7 +3,6 @@
 import type { ApiError, ListRecordsResponse, CreateCaptureResponse, ListCapturesResponse, OrganizeCaptureResponse, CreateProjectResponse, DeleteProjectResponse, ListProjectsResponse, UpdateProjectResponse } from "../types/api";
 import type { WorkspaceClient } from "./workspace-client";
 
-
 const projects = "/api/v1/projects";
 
 export async function request<T>(url: string, method = "GET", body?: unknown, headers?: Record<string, string>): Promise<T> {
@@ -40,24 +39,21 @@ export function createProjectWorkspaceClient(userId: string): WorkspaceClient {
     organizeCapture({ path }) {
       return request<OrganizeCaptureResponse>("/api/v1/captures/" + encodeURIComponent(path.captureId) + "/organize", "POST");
     },
-    async listProjects({ query }) {
+    listProjects({ query }) {
       const params = new URLSearchParams();
       if (query?.cursor !== undefined) params.set("cursor", query.cursor);
       if (query?.limit !== undefined) params.set("limit", String(query.limit));
-      const result = await request<ListProjectsResponse>(projects + (params.size ? "?" + params : ""));
-      return result;
+      return request<ListProjectsResponse>(projects + (params.size ? "?" + params : ""));
     },
-    async createProject({ body }) {
-      const result = await request<CreateProjectResponse>(projects, "POST", body);
-      return result;
+    createProject({ body }) {
+      return request<CreateProjectResponse>(projects, "POST", body);
     },
     updateProject({ path, body }) {
       return request<UpdateProjectResponse>(projects + "/" + encodeURIComponent(path.projectId), "PATCH", body);
     },
-    async deleteProject({ path, query }) {
+    deleteProject({ path, query }) {
       const url = projects + "/" + encodeURIComponent(path.projectId) + "?confirm=" + query.confirm;
-      const result = await request<DeleteProjectResponse>(url, "DELETE");
-      return result;
+      return request<DeleteProjectResponse>(url, "DELETE");
     },
   };
 }

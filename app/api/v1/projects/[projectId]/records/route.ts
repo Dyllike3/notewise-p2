@@ -1,7 +1,7 @@
 import { ownedProject } from "../../../../../../src/captures/data";
 import { encodeCursor, invalid, json, noBody, pageOptions, projectRequest } from "../../../../../../src/projects/http";
 import { utc } from "../../../../../../src/projects/rows";
-import { body, collectionKey, reviewError } from "../../../../../../src/records/http";
+import { body, collectionKey, optionalCaptureId, reviewError } from "../../../../../../src/records/http";
 import { typeLabels } from "../../../../../../src/workspace-fields";
 
 type Context = RouteContext<"/api/v1/projects/[projectId]/records">;
@@ -35,6 +35,7 @@ export function POST(request: Request, context: Context) {
     const {projectId} = await context.params;
     await ownedProject(user,projectId);
     const fields = await body(request,["type","topic","title","body","captureId","confirmDecision","unlockType"]);
+    optionalCaptureId(fields);
     const result = await user.client.rpc("manual_record",{p_project:projectId,p_fields:fields});
     if (result.error) reviewError(result.error);
     return json({data:result.data},201);

@@ -51,6 +51,41 @@ begin
   exception when sqlstate 'PT404' then null; end;
   saved := public.manual_record(parent,fields || jsonb_build_object('captureId',cap.id));
   if saved->>'sourceExcerpt' is distinct from cap.raw_text or saved->>'captureId' is distinct from cap.id::text then raise exception 'Manual source lost'; end if;
+  -- Approval through the second API consumes the very same stable ID.
+  perform public.review_capture(parent,cap.id,gen_random_uuid(),'review',jsonb_build_array(jsonb_build_object(
+    'action','accept','expectedVersion',1,'proposalId',props->2->>'id','fields',(fields-'topic')||'{"topicId":null}'::jsonb)),1);
+  begin
+    perform public.review_capture(parent,cap.id,gen_random_uuid(),'accept',jsonb_build_array(fields || jsonb_build_object('suggestionId',props->2->>'id')));
+    raise exception 'v1 reused a v2 acceptance';
+  exception when sqlstate 'PT409' then
+    if sqlerrm <> 'alreadyAccepted' then raise; end if;
+  end;
+  begin
+    perform public.manual_record(parent,fields || '{"sourceExcerpt":"fabricated"}'::jsonb);
+    raise exception 'Spoofed provenance';
+  exception when sqlstate 'PT400' then null; end;
+  begin
+    perform public.manual_record(parent,fields || '{"type":"decision"}'::jsonb);
+    raise exception 'Unconfirmed Decision';
+  exception when sqlstate 'PT400' then null; end;
+  begin
+    perform public.review_capture(parent,cap.id,gen_random_uuid(),'accept',items || items);
+    raise exception 'Duplicate input';
+  exception when sqlstate 'PT400' then null; end;
+  if exists(select from public.project_topics) then raise exception 'v1 silently created a Topic'; end if;
+  if (select raw_text from public.captures where id=cap.id) <> ' original ' then raise exception 'Capture changed'; end if;
+  declare locked_capture public.captures;
+  begin
+    locked_capture := public.save_capture(parent,gen_random_uuid(),'Maybe use PostgreSQL','locked','decision');
+    begin
+      perform public.manual_record(parent,fields || jsonb_build_object('captureId',locked_capture.id));
+      raise exception 'Changed locked Type';
+    exception when sqlstate 'PT400' then null; end;
+    saved := public.manual_record(parent,fields || jsonb_build_object('captureId',locked_capture.id,'unlockType',true));
+    if saved->>'typeLocked' <> 'false' then raise exception 'Explicit unlock lost'; end if;
+    saved := public.manual_record(parent,fields || jsonb_build_object('captureId',locked_capture.id,'type','decision','confirmDecision',true));
+    if saved->>'typeLocked' <> 'true' then raise exception 'Decision lock lost'; end if;
+  end;
   perform set_config('request.jwt.claim.sub','bbbbbbbb-0000-4000-8000-000000000001',true);
   if exists(select from public.records) then raise exception 'Foreign records visible'; end if;
   begin

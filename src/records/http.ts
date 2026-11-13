@@ -2,11 +2,17 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { invalid, ProjectError, queryParams, uuid, type Identity } from "../projects/http";
 import { requireRow } from "../projects/rows";
-import { ownedProject } from "../captures/data";
 
 export function identifier(value: string | null) {
   if (!value || !uuid.test(value)) invalid("A UUID is required.");
   return value.toLowerCase();
+}
+
+export function optionalCaptureId(fields: Record<string,unknown>) {
+  if (fields.captureId !== undefined && fields.captureId !== null) {
+    if (typeof fields.captureId !== "string") invalid("Invalid capture ID.","captureId");
+    fields.captureId = identifier(fields.captureId);
+  }
 }
 
 export async function body(request: Request, allowed: string[]) {
@@ -30,8 +36,8 @@ export function reviewError(error: {code: string; message: string}): never {
 }
 
 export async function ownedRun(user: Identity, projectId: string, runId: string) {
-  await ownedProject(user, identifier(projectId));
-  const {data,error} = await user.client.from("organizations").select("capture_id,captures!inner(hint_mode,created_at)")
+  identifier(projectId);
+  const {data,error} = await user.client.from("organizations").select("capture_id,captures!inner(hint_mode,projects!inner(catalog_version))")
     .eq("owner_id",user.id).eq("project_id",projectId).eq("capture_id",identifier(runId)).maybeSingle();
   if (error) throw error;
   return requireRow(data);
@@ -47,9 +53,19 @@ export async function review(request: Request, user: Identity, projectId: string
   if (!Array.isArray(input.items) || input.items.length < 1 || input.items.length > (operation === "accept" ? 6 : 100)) invalid("Invalid review item count.");
   if (operation === "review" && (!Number.isInteger(input.expectedCatalogVersion) || input.expectedCatalogVersion < 1)) invalid("A catalog version is required.");
   // Normalize v1 fields with trim semantics before fingerprinting a receipt.
+  const seen = new Set<string>();
   for (const item of input.items) {
     if (!item || typeof item !== "object" || Array.isArray(item)) invalid("Invalid review item.");
+    const idField = operation === "accept" ? "suggestionId" : "proposalId";
+    if (typeof item[idField] !== "string") invalid("Invalid proposal ID.",idField);
+    item[idField] = identifier(item[idField]);
+    if (seen.has(item[idField])) invalid("Duplicate proposal ID.",idField);
+    seen.add(item[idField]);
     const fields = operation === "accept" ? item : item.fields;
+    if (operation === "review" && fields?.topicId != null) {
+      if (typeof fields.topicId !== "string") invalid("Invalid Topic ID.","topicId");
+      fields.topicId = identifier(fields.topicId);
+    }
     if (fields && typeof fields === "object") for (const key of ["title","topic"]) {
       if (typeof fields[key] === "string") fields[key] = fields[key].trim();
     }
