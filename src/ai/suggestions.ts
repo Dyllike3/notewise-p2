@@ -25,14 +25,14 @@ function text(value: unknown, max: number): value is string {
   return typeof value === "string" && !!value.trim() && value.isWellFormed() && !value.includes("\0") && [...value].length <= max;
 }
 
-function classified(type: string, body: string, source: string) {
+export function classified(type: string, body: string, source: string) {
   if (!["decision", "task", "question"].includes(type)) return true;
   // Only classify one complete statement as an action/decision/question. A
   // clipped quote can remove "never" or borrow a cue from a different sentence.
   const statement = body.trim();
   if (!source.split(/(?<=[.!?])\s+|[\r\n]+/u).some(s => s.trim() === statement)) return false;
   if (type === "question") return /\?\s*$/.test(statement);
-  if (/\b(maybe|might|perhaps|could|not|never|if|undecided)\b|n['’]t\b/i.test(statement)) return false;
+  if (/\b(maybe|might|perhaps|could|not|never|nobody|no one|if|undecided)\b|n['’]t\b/i.test(statement)) return false;
   if (type === "decision") return /\b(decided|agreed|resolved|we chose)\b|\bdecision\s*:/i.test(statement);
   return /\b(todo|to-do|task|must|need(?:s)? to|assigned to|action item)\b/i.test(statement);
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Proposal, Review, ReviewCaptureResponse, Run, RunPage, StartRun, Target, UUID } from "../types/api";
+import type { Reevaluate, ReevaluateResult, Proposal, Review, ReviewCaptureResponse, Run, RunPage, StartRun, Target, UUID } from "../types/api";
 import { request } from "./project-workspace-client";
 
 type Paging = {limit?: number; cursor?: string};
@@ -14,6 +14,10 @@ function page(query: Paging & {status?: Proposal["status"]}) {
 }
 
 export const runClient = {
+  reevaluate(projectId: UUID,recordId: UUID,input: Reevaluate,key: UUID) {
+    const path="/api/v2/projects/"+encodeURIComponent(projectId)+"/records/"+encodeURIComponent(recordId)+"/re-evaluate";
+    return request<{data:ReevaluateResult}>(path,"POST",input,headers(key));
+  },
   start(projectId: UUID,input: StartRun,key: UUID) {
     return request<{data:Run}>(base(projectId),"POST",input,headers(key));
   },
