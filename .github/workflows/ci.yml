@@ -32,12 +32,14 @@ jobs:
       - run: npm run test:unit
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - name: Start disposable Supabase Auth for browser tests
+      - name: Start disposable Supabase Auth and PostgreSQL for integration tests
         run: |
-          npx --yes supabase@3.1.0 start --workdir tests/fixtures -x studio,storage-api,imgproxy,realtime,postgrest,postgres-meta,mailpit,edge-runtime,logflare,vector,supavisor > /dev/null
-          status=$(npx --yes supabase@3.1.0 status --workdir tests/fixtures -o json)
+          npx --yes supabase@3.1.0 start -x studio,storage-api,imgproxy,realtime,postgres-meta,mailpit,edge-runtime,logflare,vector,supavisor > /dev/null
+          status=$(npx --yes supabase@3.1.0 status -o json)
           key=$(jq -er '.PUBLISHABLE_KEY // .ANON_KEY' <<< "$status")
           echo "::add-mask::$key"
           echo "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321" >> "$GITHUB_ENV"
           echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$key" >> "$GITHUB_ENV"
+      - name: Verify ownership policies in Supabase PostgreSQL
+        run: docker exec -i supabase_db_notewise-auth-e2e psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/database/ownership.sql
       - run: npm run test:e2e

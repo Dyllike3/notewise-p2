@@ -103,8 +103,29 @@ function page<T extends { id: string; createdAt: string }>(
   return { data, nextCursor };
 }
 
-export function createMockWorkspaceClient(userId: string) {
+function removeProjectData(store: Store, id: string) {
+  store.projects = store.projects.filter(project => project.id !== id);
+  store.captures = store.captures.filter(capture => capture.projectId !== id);
+  store.records = store.records.filter(record => record.projectId !== id);
+  store.captureKeys = store.captureKeys.filter(receipt => receipt.projectId !== id);
+}
+
+export function createMockWorkspaceClient(userId: string, persistedProjects?: ReadonlySet<string>) {
   const storageKey = accountPrefix + userId;
+  function requireParent(store: Store, id: string) {
+    if (!persistedProjects) return findProject(store, id).id;
+    if (!persistedProjects.has(id)) fail("notFound", "Project not found.");
+    return id;
+  }
+  function forgetProject(id: string) {
+    try {
+      const store = read(storageKey);
+      removeProjectData(store, id);
+      write(storageKey, store);
+    } catch {
+      // The real deletion succeeded. Its unique project ID is no longer accessible.
+    }
+  }
   return {
     listProjects({ query }: Api.ListProjectsRequest): Api.ListProjectsResponse {
       return page(read(storageKey).projects, query, "projects");
@@ -135,21 +156,18 @@ export function createMockWorkspaceClient(userId: string) {
       const store = read(storageKey);
       const id = findProject(store, path.projectId).id;
       if (query.confirm !== true) fail("validationError", "Confirm project deletion.");
-      store.projects = store.projects.filter(project => project.id !== id);
-      store.captures = store.captures.filter(capture => capture.projectId !== id);
-      store.records = store.records.filter(record => record.projectId !== id);
-      store.captureKeys = store.captureKeys.filter(receipt => receipt.projectId !== id);
+      removeProjectData(store, id);
       write(storageKey, store);
       return { data: { id } };
     },
     listCaptures({ path, query }: Api.ListCapturesRequest): Api.ListCapturesResponse {
       const store = read(storageKey);
-      findProject(store, path.projectId);
+      requireParent(store, path.projectId);
       return page(store.captures.filter(c => c.projectId === path.projectId), query, "captures/" + path.projectId);
     },
     createCapture({ path, body, headers }: Api.CreateCaptureRequest): Api.CreateCaptureResponse {
       const store = read(storageKey);
-      const projectId = findProject(store, path.projectId).id;
+      const projectId = requireParent(store, path.projectId);
       const { rawText } = body;
       if (!rawText.trim() || [...rawText].length > 5000) fail("validationError", "Capture text must contain 1–5000 characters.");
       const hint = captureHint(body);
@@ -171,7 +189,7 @@ export function createMockWorkspaceClient(userId: string) {
     },
     listRecords({ path, query }: Api.ListRecordsRequest): Api.ListRecordsResponse {
       const store = read(storageKey);
-      findProject(store, path.projectId);
+      requireParent(store, path.projectId);
       if (query?.topic !== undefined && query.unknownTopic) fail("validationError", "Choose one topic filter.");
       const keyword = query?.q?.trim().toLowerCase();
       const topic = query?.topic?.trim().toLowerCase();
@@ -187,5 +205,6 @@ export function createMockWorkspaceClient(userId: string) {
         (!keyword || r.title.toLowerCase().includes(keyword) || r.body.toLowerCase().includes(keyword)));
       return page(rows, query, JSON.stringify(["records", path.projectId, query?.type, query?.unknownTopic, topic, keyword]));
     },
-  } satisfies WorkspaceClient;
+    forgetProject,
+  } satisfies WorkspaceClient & { forgetProject(id: string): void };
 }

@@ -1,6 +1,6 @@
 # NoteWise
 
-NoteWise is a living project workspace. Sign in at `/login` to open the Projects Dashboard. Supabase handles identity. Projects and captures currently use account-scoped mock storage in the browser tab. Refreshing preserves the workspace. Returning to the signed-out login screen clears signed-in workspace data in that tab.
+NoteWise is a living project workspace. Sign in at `/login` to open the Projects Dashboard. Supabase handles identity. Projects are saved to Supabase PostgreSQL and follow the account across tabs and sign-ins. Captures and records in the current UI use temporary, account-scoped mock storage in this tab. Signing out clears that temporary content.
 
 ## Local development
 
@@ -27,6 +27,28 @@ Open [the local login page](http://localhost:3000/login). Protected pages redire
 
 Auth cookies are host-only and HTTP-only, with SameSite=Lax and Secure in production. The Next.js proxy refreshes sessions and forwards updated cookies. Both protected pages independently check verified Supabase claims. Future Route Handlers can use `authenticatedUser("write")` from `src/auth/server.ts` to obtain the verified ID and request-scoped Supabase client, return the contract's 401 for a missing identity, and check ownership before accessing data. Return personalized responses with private, no-store caching. [Supabase SSR setup](https://supabase.com/docs/guides/auth/server-side/creating-a-client) · [Confirmation email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
 
+## Workspace database
+
+The versioned SQL under `supabase/migrations/` creates the Projects, Captures and Records tables, owner policies, foreign keys and indexes. The project API verifies cookie-session claims and scopes each read or mutation to that owner. Authenticated database clients can edit project names and descriptions. Capture and record writes are reserved for later issues. Project deletion cascades to its contents.
+
+For a fresh disposable stack, `supabase start` from the repository root applies the migrations. For an existing disposable local stack, run `npx --yes supabase@3.1.0 migration up --local`. Run the PostgreSQL checks from a shell with input redirection:
+
+```sh
+docker exec -i supabase_db_notewise-auth-e2e psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/database/ownership.sql
+```
+
+For a hosted development project, first review the SQL and verify the intended project in the Supabase Dashboard. The project owner can link that project, review the pending migration list and dry run, then apply the reviewed migrations. Run these commands manually with the Supabase CLI from the repository root.
+
+```sh
+npx --yes supabase@3.1.0 login
+npx --yes supabase@3.1.0 link --project-ref YOUR_DEVELOPMENT_PROJECT_REF
+npx --yes supabase@3.1.0 migration list --linked
+npx --yes supabase@3.1.0 db push --dry-run
+npx --yes supabase@3.1.0 db push
+```
+
+The Supabase Data API must be enabled with the public schema exposed. The app uses the project URL and publishable key already configured for Auth. [Supabase database migrations](https://supabase.com/docs/guides/deployment/database-migrations)
+
 ## Verification
 
 ```sh
@@ -37,14 +59,14 @@ npm audit --audit-level=high
 npm run build
 ```
 
-Vitest runs component, adapter and Auth integration tests. The Auth tests exercise real SDK signature verification with ephemeral test keys and replace the remote provider with deterministic responses.
+Vitest runs component, adapter and Auth integration tests. It also applies the production SQL to an empty PGlite PostgreSQL instance and exercises owner isolation and cascading deletion. The Auth tests exercise real SDK signature verification with ephemeral test keys and replace the remote provider with deterministic responses.
 
 ### Browser tests with real sessions
 
-Start Docker, then run these commands from the repository root. The Supabase CLI starts a disposable local stack using `tests/fixtures/supabase/config.toml`. Local fixture accounts auto-confirm so tests can sign in without a mailbox.
+Start Docker, then run these commands from the repository root. The Supabase CLI starts a disposable local stack using `supabase/config.toml`. Local fixture accounts auto-confirm so tests can sign in without a mailbox.
 
 ```sh
-npx --yes supabase@3.1.0 start --workdir tests/fixtures
+npx --yes supabase@3.1.0 start
 npx playwright install chromium
 ```
 
@@ -53,7 +75,7 @@ In the shell that launches Playwright, export `NEXT_PUBLIC_SUPABASE_URL=http://1
 ```sh
 npm run build
 npm run test:e2e
-npx --yes supabase@3.1.0 stop --workdir tests/fixtures --no-backup
+npx --yes supabase@3.1.0 stop --no-backup
 ```
 
-The final command discards the disposable test data. Playwright runs the production app on port 3100 in desktop and mobile Chromium viewports. On Linux, use `npx playwright install --with-deps chromium`. PR CI starts its own local Auth service, scans source for secrets and runs the checks above.
+The final command discards the disposable test data. Playwright runs the production app on port 3100 in desktop and mobile Chromium viewports. On Linux, use `npx playwright install --with-deps chromium`. PR CI starts its own local Auth, PostgreSQL and PostgREST services, scans source for secrets and runs the checks above.
