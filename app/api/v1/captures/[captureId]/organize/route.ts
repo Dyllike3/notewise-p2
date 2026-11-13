@@ -28,7 +28,9 @@ export function POST(request: Request, context: RouteContext<"/api/v1/captures/[
     const records = await client.from("records").select("type,topic,title").eq("owner_id", id)
       .eq("project_id", capture.projectId).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(8);
     if (records.error) throw records.error;
-    const items = await generate(config, capture, records.data);
+    const topics = await client.from("project_topics").select("name").eq("owner_id", id).eq("project_id", capture.projectId);
+    if (topics.error) throw topics.error;
+    const items = await generate(config, capture, records.data, topics.data.map(topic => topic.name));
     const { data, error } = await client.rpc("publish_organization", { p_capture: captureId, p_items: items })
       .setHeader("x-notewise-writer", config.writer);
     if (error) databaseError(error);

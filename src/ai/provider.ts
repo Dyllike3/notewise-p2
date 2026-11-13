@@ -26,7 +26,7 @@ const instruction = [
   "Return suggestions only. Auto/prefer: zero to six independent grounded items; prefer is advisory. Return [] if unsupported.",
   "Never invent tasks, questions or decisions. Maybe use PostgreSQL is an idea. We decided to use PostgreSQL can be a decision proposal requiring review.",
   "Use exact excerpts from the raw text. Body must be a contiguous quote from the excerpt; title a short phrase from that excerpt.",
-  "Use an explicit topic phrase from the capture or null. A lecture fact can be reference with null topic. Give a brief evidence-based reason.",
+  "Prefer a matching approved Project Topic if grounded in the capture. Otherwise use an explicit candidate phrase from the capture or null. A lecture fact can be reference with null topic. Give a brief evidence-based reason.",
   "Locked: exactly one proposal of typeHint with body and sourceExcerpt exactly equal to rawText, including whitespace.",
 ].join(" ");
 
@@ -47,14 +47,14 @@ async function readJson(response: Response) {
   try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { badOutput(); }
 }
 
-export async function generate(config: ReturnType<typeof providerConfig>, capture: Capture, context: unknown) {
+export async function generate(config: ReturnType<typeof providerConfig>, capture: Capture, context: unknown, approvedTopics: string[]) {
   try {
     const response = await fetch(config.endpoint, { method: "POST", redirect: "error", cache: "no-store",
       signal: AbortSignal.timeout(25000), headers: { "Content-Type": "application/json", Authorization: "Bearer " + config.key },
       body: JSON.stringify({ model: config.model, max_completion_tokens: 8192,
         response_format: { type: "json_schema", json_schema: { name: "capture_organization", strict: true, schema } },
         messages: [{ role: "system", content: instruction }, { role: "user", content: JSON.stringify({
-          rawText: capture.rawText, hintMode: capture.hintMode, typeHint: capture.typeHint, context,
+          rawText: capture.rawText, hintMode: capture.hintMode, typeHint: capture.typeHint, context, approvedTopics,
         }) }] }),
     });
     if (!response.ok) {

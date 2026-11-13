@@ -20,6 +20,11 @@ async function organize(text: string, output: unknown, hint: Partial<Capture> = 
     const url = new URL(String(input));
     if (url.pathname.endsWith("/captures")) return Response.json([row]);
     if (url.pathname.endsWith("/organizations") || url.pathname.endsWith("/records")) return Response.json([]);
+    if (url.pathname.endsWith("/project_topics")) {
+      expect(url.searchParams.get("owner_id")).toBe("eq." + owner);
+      expect(url.searchParams.get("project_id")).toBe("eq." + row.project_id);
+      return Response.json([{ name: "Architecture" }]);
+    }
     if (url.pathname.endsWith("/rpc/reserve_ai_call")) return Response.json(true);
     if (url.pathname.endsWith("/rpc/publish_organization")) {
       const payload = JSON.parse(String(init?.body)).p_items;
@@ -33,7 +38,9 @@ async function organize(text: string, output: unknown, hint: Partial<Capture> = 
   vi.stubEnv("AI_BASE_URL", "http://127.0.0.1:9876/v1");
   vi.stubEnv("AI_MODEL", "fixture");
   vi.stubEnv("AI_WRITE_SECRET", "fixture-signing-material");
-  vi.stubGlobal("fetch", vi.fn(async () => {
+  vi.stubGlobal("fetch", vi.fn(async (_input, init) => {
+    const prompt = JSON.parse(JSON.parse(init.body).messages[1].content);
+    expect(prompt.approvedTopics).toEqual(["Architecture"]);
     if (output instanceof Error) throw output;
     if (output instanceof Response) return output;
     return Response.json({ choices: [{ message: { content: JSON.stringify(output) } }] });
