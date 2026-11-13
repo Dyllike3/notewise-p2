@@ -64,6 +64,17 @@ test("concurrent capture retries and organization converge without accepting rec
   await page.getByRole("button", { name: "Organize capture" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Proposals for review" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "PostgreSQL" })).toBeVisible();
+  const accept = "/api/v1/captures/" + capture.id + "/accept";
+  const approval = { items: [{ suggestionId: proposals[0].id, type: "reference", topic: null, title: "Reviewed PostgreSQL", body: "User edit" }] };
+  const approve = () => http.post(accept, { headers, data: approval });
+  const pair = await Promise.all([approve(), approve()]);
+  for (const response of pair) expect(response.status()).toBe(201);
+  const approved = (await pair[0].json()).data;
+  expect((await pair[1].json()).data).toEqual(approved);
+  expect(approved).toMatchObject([{ captureId: capture.id, title: "Reviewed PostgreSQL", sourceExcerpt: proposals[0].sourceExcerpt }]);
+  await error(await http.post(accept, { headers: { ...headers, "Idempotency-Key": randomUUID() }, data: approval }), 409, "alreadyAccepted");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Reviewed PostgreSQL" })).toBeVisible();
   const another = await http.post(history, { headers: { ...headers, "Idempotency-Key": randomUUID() }, data: { rawText: "Provider outage fixture" } });
   expect(another.status()).toBe(201);
   const failed = (await another.json()).data;
