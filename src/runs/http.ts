@@ -81,9 +81,11 @@ export function advance(request: Request, context: Context) {
     const ids={p_project:identifier(projectId),p_run:identifier(runId??null)};
     const {expectedVersion}=await body(request,["expectedVersion"]);
     if (!Number.isInteger(expectedVersion)||expectedVersion<1||expectedVersion>2147483647) invalid("Invalid expected version.");
-    const claim:Claim=await rpc(user,"claim_run_checkpoint",{...ids,p_key:identifier(request.headers.get("Idempotency-Key")),p_expected:expectedVersion});
+    const writer=process.env.AI_WRITE_SECRET;
+    if (!writer) throw unavailable();
+    const claim:Claim=await rpc(user,"claim_run_checkpoint",{...ids,p_key:identifier(request.headers.get("Idempotency-Key")),p_expected:expectedVersion},writer);
     if ("result" in claim) return json({data:claim.result});
-    const finish=(items:unknown,error:string|null,writer?:string)=>rpc(user,"finish_run_checkpoint",
+    const finish=(items:unknown,error:string|null)=>rpc(user,"finish_run_checkpoint",
       {...ids,p_lease:claim.lease,p_items:items,p_error:error},writer);
     try {
       if (!claim.generate || !claim.target) return json({data:await finish(null,null)});
@@ -95,7 +97,7 @@ export function advance(request: Request, context: Context) {
         rawText:target.body,...(target.typeLocked ? {hintMode:"locked",typeHint:target.type} : {hintMode:"auto",typeHint:null})};
       const items=await generate(config,source,claim.context,claim.topics,record && {typeLocked:record.typeLocked,type:record.type,title:record.title,topic:record.topic});
       const changed=record ? items.filter(p=>p.type!==record.type||p.body!==record.body||p.title!==record.title||p.topic!==record.topic) : items;
-      return json({data:await finish(changed,null,config.writer)});
+      return json({data:await finish(changed,null)});
     } catch(cause) {
       const error=cause instanceof ProjectError ? cause : unavailable();
       const reason=["invalidAiOutput","rateLimited"].includes(error.code) ? error.code : "aiUnavailable";

@@ -5,16 +5,20 @@ create table notewise_private.org_runs (
   historical boolean not null default false, created_at timestamptz not null default clock_timestamp(),
   version integer not null default 1, generation text not null default 'queued', last_error text,
   lease uuid, lease_until timestamptz, lease_key uuid, lease_version integer, lease_ordinal bigint, lease_catalog integer,
+  lease_context jsonb not null default '[]',
   unique(owner_id,project_id,id),
   foreign key(owner_id,project_id) references public.projects(owner_id,id) on delete cascade
 );
 create index org_run_history on notewise_private.org_runs(owner_id,project_id,created_at desc,id desc);
 create table notewise_private.run_targets (
   run_id uuid not null references notewise_private.org_runs on delete cascade, ordinal bigint not null,
+  active_lease uuid, active_until timestamptz,
   kind text not null check(kind in ('capture','record')), target_id uuid not null, base_version integer,
   outcome text not null default 'pending', primary key(run_id,ordinal), unique(run_id,kind,target_id)
 );
 create index run_target_pending on notewise_private.run_targets(run_id,ordinal) where outcome='pending';
+create unique index capture_generation_lease on notewise_private.run_targets(target_id)
+  where kind='capture' and active_lease is not null;
 create table notewise_private.run_updates (
   id uuid primary key default gen_random_uuid(), run_id uuid not null, kind text not null default 'record' check(kind='record'),
   target_id uuid not null, created_at timestamptz not null default clock_timestamp(), before_image jsonb not null,
@@ -149,6 +153,7 @@ begin
  select * into r from notewise_private.org_runs where id=p_run and project_id=p_project and owner_id=auth.uid() for update;
  if not found then raise exception using errcode='PT404',message='Resource not found.'; end if;
  if p_expected is null or p_expected<1 then raise exception using errcode='PT400',message='Invalid version.'; end if;
+ if not notewise_private.is_organization_writer() then raise insufficient_privilege; end if;
  result:=notewise_private.run_replay(p_project,'advance',p_run,p_key,to_jsonb(p_expected));
  if result is not null then return jsonb_build_object('result',result); end if;
  if r.lease_key=p_key and r.lease_version<>p_expected then raise exception using errcode='PT409',message='idempotencyConflict'; end if;
@@ -178,8 +183,21 @@ begin
  select catalog_version into catalog from public.projects where id=p_project;
  select coalesce(jsonb_agg(name order by lower(name),id),'[]') into topics from public.project_topics where project_id=p_project and owner_id=auth.uid();
  update notewise_private.org_runs set generation='running',version=version+1,last_error=null,lease=gen_random_uuid(),
-   lease_until=clock_timestamp()+interval '75 seconds',lease_key=p_key,lease_version=p_expected,lease_ordinal=t.ordinal,lease_catalog=catalog
+   lease_until=clock_timestamp()+interval '75 seconds',lease_key=p_key,lease_version=p_expected,lease_ordinal=t.ordinal,lease_catalog=catalog,
+   lease_context=(select coalesce(jsonb_agg(x-'title'-'type'-'topic'),'[]') from jsonb_array_elements(ctx) x)
    where id=p_run returning * into r;
+ if t.kind='capture' and not reusable and target is not null then
+   -- Overlapping project runs share the canonical first generation. Reserve
+   -- before any provider call, without holding a transaction over the network.
+   update notewise_private.run_targets set active_lease=null,active_until=null where kind='capture' and target_id=t.target_id
+     and active_lease is not null and active_until<=clock_timestamp();
+   begin
+     if exists(select from notewise_private.run_targets where kind='capture' and target_id=t.target_id and active_lease is not null) then
+       raise exception using errcode='PT409',message='operationInProgress'; end if;
+     update notewise_private.run_targets set active_lease=r.lease,active_until=r.lease_until where run_id=p_run and ordinal=t.ordinal;
+   exception when unique_violation then raise exception using errcode='PT409',message='operationInProgress'; end;
+   reusable:=exists(select from public.organizations where capture_id=t.target_id);
+ end if;
  return jsonb_build_object('lease',r.lease,'expectedVersion',p_expected,'target',target,'context',ctx,'topics',topics,
    'generate',target is not null and not reusable and (t.kind='capture' or revision=t.base_version));
 end $$;
@@ -193,7 +211,9 @@ begin
  if not found then raise exception using errcode='PT404',message='Resource not found.'; end if;
  if p_lease is null or r.lease is distinct from p_lease or r.lease_until<=clock_timestamp() then
    raise exception using errcode='PT409',message='staleVersion'; end if;
+ if not notewise_private.is_organization_writer() then raise insufficient_privilege; end if;
  old_key:=r.lease_key; old_version:=r.lease_version;
+ update notewise_private.run_targets set active_lease=null,active_until=null where run_id=p_run and ordinal=r.lease_ordinal and active_lease=p_lease;
  if p_error is not null then
    if p_error not in ('aiUnavailable','invalidAiOutput','rateLimited') then raise exception using errcode='PT400',message='Invalid error.'; end if;
    update notewise_private.org_runs set generation='failed',version=version+1,last_error=p_error,lease=null,lease_until=null,lease_key=null
@@ -212,9 +232,12 @@ begin
    if not found then outcome_name:='deleted'; elsif a.version<>t.base_version then outcome_name:='stale'; end if;
  end if;
  if outcome_name is null then
-   -- Only the server adapter can publish model output. A client may claim a lease,
-   -- but cannot turn fabricated provider JSON into reviewable proposals.
-   if not notewise_private.is_organization_writer() then raise insufficient_privilege; end if;
+   -- Recheck the versions of all context read by this attempt. Only the
+   -- original target can receive the resulting proposal.
+   perform a1.id from public.records a1 join jsonb_array_elements(r.lease_context) x
+     on a1.id=(x->>'id')::uuid where a1.owner_id=auth.uid() and a1.project_id=p_project order by a1.id for share of a1;
+   if exists(select from jsonb_array_elements(r.lease_context) x left join public.records a1 on a1.id=(x->>'id')::uuid
+     where a1.version is distinct from (x->>'version')::integer) then raise exception using errcode='PT409',message='staleVersion'; end if;
    if r.lease_catalog<>revision then raise exception using errcode='PT409',message='staleVersion'; end if;
    if jsonb_typeof(p_items) is distinct from 'array' then raise exception using errcode='PT502',message='invalidAiOutput'; end if;
    if t.kind='capture' then
