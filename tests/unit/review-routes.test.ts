@@ -50,8 +50,9 @@ it("requires same-origin review and manual creation before database access",asyn
 });
 
 it("loads approved labels only from the owned project's catalog",async()=>{
-  transport.mockResolvedValueOnce(Response.json([{catalog_version:2,topics:[{id:runId,name:"Notes",projectId,version:1}]}]));
+  transport.mockResolvedValueOnce(Response.json({version:2,maxActive:4,topics:[{id:runId,name:"Notes",projectId,version:1}]}));
   const res = await catalog(new Request("http://localhost/topics"),context);
   expect(await res.json()).toMatchObject({data:{version:2,maxActive:4,topics:[{id:runId,name:"Notes"}]}});
-  expect(new URL(String(transport.mock.calls[0][0])).searchParams.get("owner_id")).toBe("eq."+userId);
+  expect(new URL(String(transport.mock.calls[0][0])).pathname).toBe("/rest/v1/rpc/topic_catalog");
+  expect(JSON.parse(String(transport.mock.calls[0][1]?.body))).toEqual({p_project:projectId});
 });

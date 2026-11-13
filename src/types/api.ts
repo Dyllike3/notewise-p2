@@ -52,7 +52,7 @@ export interface RecordItem extends RecordContent {
 export type ApiErrorCode =
   | "validationError" | "unauthenticated" | "forbiddenOrigin" | "notFound"
   | "idempotencyConflict" | "alreadyAccepted" | "staleVersion" | "ineligibleRecord"
-  | "rateLimited" | "invalidAiOutput" | "aiUnavailable" | "internalError";
+  | "topicLimit" | "topicNameConflict" | "rateLimited" | "invalidAiOutput" | "aiUnavailable" | "internalError";
 
 export interface ApiError {
   error: {
@@ -161,3 +161,14 @@ export type ReviewCaptureRequest = { path: ProjectPath & {runId: UUID}; headers:
   ))[] } };
 export type ReviewCaptureResponse = {data: { proposalId: UUID; status: "accepted" | "rejected"; recordId: UUID | null }[]};
 export type ListCaptureProposalsResponse = Page<CaptureProposal>;
+
+export type Topic = { id: UUID; projectId: UUID; name: string; version: number };
+export type Catalog = { version: number; maxActive: number; topics: Topic[] };
+export type CreateTopic = { name: string; expectedCatalogVersion: number };
+export type RenameTopic = CreateTopic & { expectedVersion: number };
+export type MergePair = { destinationId: UUID };
+export type MergePreview = MergePair & { sourceId: UUID; affectedRecords: number; expectedCatalogVersion: number; previewToken: string };
+export type ConfirmMerge = MergePair & { expectedCatalogVersion: number; previewToken: string; confirm: true };
+export type MapLegacy = { legacyLabel: string; topicId: UUID; expectedCatalogVersion: number };
+export type LegacyLabel = { label: string; recordCount: number };
+export type ListLegacyLabelsResponse = Page<LegacyLabel>;

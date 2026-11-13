@@ -46,6 +46,7 @@ jobs:
         run: |
           docker exec -i supabase_db_notewise-auth-e2e psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/database/captures.sql
           docker exec -i supabase_db_notewise-auth-e2e psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/database/review.sql
+          docker exec -i supabase_db_notewise-auth-e2e psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/database/topics.sql
           writer=$(openssl rand -hex 32)
           echo "::add-mask::$writer"
           digest=$(printf %s "$writer" | sha256sum | cut -d' ' -f1)

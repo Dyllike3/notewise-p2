@@ -2,6 +2,8 @@ import type { AcceptSuggestionsRequest, AcceptSuggestionsResponse, Capture, Crea
   ListCaptureProposalsResponse, ReviewCaptureRequest, ReviewCaptureResponse } from "../types/api";
 import { request } from "./project-workspace-client";
 
+import { topicClient } from "./topic-client";
+
 function runPath(source: Capture) {
   return "/api/v2/projects/" + encodeURIComponent(source.projectId) + "/runs/" + encodeURIComponent(source.id);
 }
@@ -10,7 +12,7 @@ export async function savedReview(source: Capture) {
   // Capture runs have at most six proposals, within the default 25-item page.
   let names = new Map<string,string>();
   if (data.some(item=>item.after.topic.kind === "existing")) {
-    const catalog = await request<{data:{topics:{id:string; name:string}[]}}>("/api/v2/projects/" + encodeURIComponent(source.projectId) + "/topics");
+    const catalog = await topicClient.list(source.projectId);
     names = new Map(catalog.data.topics.map(topic=>[topic.id,topic.name]));
   }
   return data.map(proposal=>{

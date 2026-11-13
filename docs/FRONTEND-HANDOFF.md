@@ -12,7 +12,7 @@ Student B's five proposed PRs are independent work packages, pending the teammat
 
 ## Connect to the API
 
-- Start with [API availability and operation types](API-CONTRACT.md) and the [screen flows](UI-FLOWS.md). v1 Project CRUD, Capture save/list and organize exist on the Issue #4 base. Record acceptance, controlled Topics, project runs, Overview and Summary require backend delivery. Publish implemented routes separately from fixtures.
+- Start with [API availability and operation types](API-CONTRACT.md) and the [screen flows](UI-FLOWS.md). v1 Project CRUD, Capture save/list and organize exist on the Issue #4 base. Issue #6 added persisted review and Record acceptance. This branch adds controlled Topics. Project-wide runs, Overview and Summary still require backend delivery. Publish implemented routes separately from fixtures.
 - Keep page components independent of transport. Send same-origin cookies, JSON and operation-specific idempotency keys. Parse the success/error envelope. Key reads by authenticated identity, Project, run, filters and cursor. Clear private state on sign-out. Ignore stale responses after navigation.
 - For restoration call list runs → run detail → saved proposals. This also covers legacy organizations after migration. A new run snapshots scope. Advancing it can cost money. Neither navigation nor automatic data revalidation may advance a run or refresh a Summary.
 - Show frozen targets separately from supporting context. In Review use the server-issued proposal ID, proposal version, current catalog version and current approved Topic ID. Send only changed user decisions through the review action. Handle 409 by preserving the draft and reloading evidence. A lost response requires same-key replay.
@@ -22,3 +22,11 @@ Student B's five proposed PRs are independent work packages, pending the teammat
 ## Delivery agreement
 
 Before wiring real endpoints, A and B should review error examples, empty lists, stale conflicts, cap limits, DTO changes and fixture parity. Use RED → GREEN → REFACTOR evidence for behavior changes. Each contributor opens their own scoped PRs and the other partner provides genuine formal GitHub reviews. Record actual work and blockers only.
+
+## Controlled Topic backend
+
+The seven Topic and legacy-label operations in the [v2 API contract](API-CONTRACT.md) are implemented on this branch. Apply the controlled Topics migration before connecting the management UI. The [typed client](../src/api/topic-client.ts) covers listing, creation, rename, merge preview/confirmation, legacy-label pagination and explicit mapping. Topic management screens and grouped Overview remain frontend work.
+
+- Use the current catalog version for every mutation and the individual Topic version for rename. Preserve the same key and body when retrying an unknown outcome. On a version conflict, reload before requesting another change.
+- Display the preview's affected count, then send its token, destination, catalog version and explicit confirmation. A changed source Record invalidates the preview even if the catalog version stayed the same.
+- Show legacy labels exactly as returned. A mapping updates matching Records and their v1 Topic text. It does not add a Topic or increment the catalog version. GET the next labels page using the returned cursor. An unmatched legacy label remains Unassigned in v2.
