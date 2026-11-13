@@ -1,0 +1,54 @@
+begin;
+insert into auth.users(id) values ('aaaaaaaa-0000-4000-8000-000000000001'),('bbbbbbbb-0000-4000-8000-000000000001');
+insert into public.projects(id,owner_id,name) values
+ ('aaaaaaaa-0000-4000-8000-000000000002','aaaaaaaa-0000-4000-8000-000000000001','Research'),
+ ('aaaaaaaa-0000-4000-8000-000000000003','aaaaaaaa-0000-4000-8000-000000000001','Private');
+insert into notewise_private.organization_writer values(true,sha256(convert_to('isolated-fixture','UTF8')));
+set local role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-0000-4000-8000-000000000001',true);
+select set_config('request.headers','{"x-notewise-writer":"isolated-fixture"}',true);
+do $$
+declare
+ p uuid:='aaaaaaaa-0000-4000-8000-000000000002'; other uuid:='aaaaaaaa-0000-4000-8000-000000000003';
+ cap public.captures; target uuid; ctx uuid; foreign_id uuid; topic uuid; key uuid:=gen_random_uuid();
+ work jsonb; patch jsonb; result jsonb; proposal jsonb; review jsonb; run uuid; lease uuid;
+begin
+ cap:=public.save_capture(p,gen_random_uuid(),'Vector clocks track events.','locked','reference');
+ target:=(public.manual_record(p,jsonb_build_object('type','reference','topic','Legacy','title','Vector clocks','body',cap.raw_text,'captureId',cap.id))->>'id')::uuid;
+ topic:=(public.mutate_topic(p,'create',null,gen_random_uuid(),'{"name":"Distributed systems","expectedCatalogVersion":1}')#>>'{topics,0,id}')::uuid;
+ for i in 1..9 loop
+   perform public.manual_record(p,'{"type":"question","topic":null,"title":"Other","body":"What next?"}');
+ end loop;
+ ctx:=(public.manual_record(p,'{"type":"reference","topic":"Distributed systems","title":"Clocks","body":"Vector clocks order events."}')->>'id')::uuid;
+ foreign_id:=(public.manual_record(other,'{"type":"idea","topic":null,"title":"Private","body":"Private context."}')->>'id')::uuid;
+ begin perform public.claim_reevaluation(other,target,key,1);raise exception 'wrong project';exception when sqlstate 'PT404' then null;end;
+ begin perform public.claim_reevaluation(p,ctx,key,1);raise exception 'resolved target';exception when sqlstate 'PT409' then if sqlerrm<>'ineligibleRecord' then raise;end if;end;
+ begin perform public.claim_reevaluation(p,target,key,2);raise exception 'stale target';exception when sqlstate 'PT409' then if sqlerrm<>'staleVersion' then raise;end if;end;
+ begin perform public.read_v1_reevaluation(target,1);raise exception 'legacy label must be resolved in v1';exception when sqlstate 'PT409' then if sqlerrm<>'ineligibleRecord' then raise;end if;end;
+ work:=public.claim_reevaluation(p,target,key,1);
+ run:=(work->>'runId')::uuid;lease:=(work->>'lease')::uuid;
+ if jsonb_array_length(work->'context')<>8 or exists(select from jsonb_array_elements(work->'context') x where (x->>'id')::uuid in (target,foreign_id)) then raise exception 'wrong context scope';end if;
+ if work#>>'{context,0,id}' is distinct from ctx::text then raise exception 'wrong recent order';end if;
+ begin perform public.claim_reevaluation(p,target,key,1);raise exception 'duplicate lease';exception when sqlstate 'PT409' then if sqlerrm<>'operationInProgress' then raise;end if;end;
+ patch:=jsonb_build_object('type',null,'topic',topic,'reason','Related vector clocks evidence.','evidence',jsonb_build_array(
+ jsonb_build_object('source',jsonb_build_object('kind','record','id',target),'recordVersion',1,'excerpt',cap.raw_text),
+ jsonb_build_object('source',jsonb_build_object('kind','record','id',ctx),'recordVersion',1,'excerpt','Vector clocks order events.')));
+ begin perform public.finish_reevaluation(p,run,lease,jsonb_set(patch,'{type}','"task"'),null);raise exception 'retyped locked record';exception when sqlstate 'PT502' then null;end;
+ begin perform public.finish_reevaluation(p,run,lease,jsonb_set(patch,'{evidence,1,source,id}',to_jsonb(foreign_id)),null);raise exception 'invented citation';exception when sqlstate 'PT502' then null;end;
+ result:=public.finish_reevaluation(p,run,lease,patch,null);
+ if result->>'recordId' is distinct from target::text or result->>'baseVersion'<>'1' or result->>'proposalId' is null then raise exception 'missing persisted patch';end if;
+ if public.claim_reevaluation(p,target,key,1)->'result' is distinct from result then raise exception 'lost ack';end if;
+ proposal:=public.read_organization_runs(p,run,'proposals','pending',1,null,null,null)->0;
+ if proposal->'evidence' is distinct from patch->'evidence' or proposal#>>'{after,topic,topicId}' is distinct from topic::text
+ or proposal#>>'{after,type}'<>'reference' then raise exception 'invalid saved review';end if;
+ if not exists(select from public.records where id=target and version=1 and topic_id is null and type_locked) then raise exception 'generation changed target';end if;
+ review:=jsonb_build_object('expectedCatalogVersion',2,'items',jsonb_build_array(jsonb_build_object('proposalId',result->'proposalId','action','accept',
+ 'expectedVersion',1,'fields',jsonb_build_object('type','reference','topicId',topic,'title','Vector clocks','body',cap.raw_text))));
+ perform public.review_organization_run(p,run,gen_random_uuid(),review);
+ if not exists(select from public.records where id=target and version=2 and topic_id=topic and capture_id=cap.id and body=cap.raw_text and type_locked)
+ or not exists(select from public.records where id=ctx and version=1) then raise exception 'review changed wrong fields';end if;
+ if public.claim_reevaluation(p,target,key,1)->'result' is distinct from result then raise exception 'replay after acceptance';end if;
+ perform set_config('request.jwt.claim.sub','bbbbbbbb-0000-4000-8000-000000000001',true);
+ begin perform public.claim_reevaluation(p,target,key,1);raise exception 'foreign receipt';exception when sqlstate 'PT404' then null;end;
+end $$;
+rollback;
