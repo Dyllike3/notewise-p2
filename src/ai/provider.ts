@@ -47,15 +47,20 @@ async function readJson(response: Response) {
   try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { badOutput(); }
 }
 
-export async function generate(config: ReturnType<typeof providerConfig>, capture: Capture, context: unknown, approvedTopics: string[]) {
+export async function generate(config: ReturnType<typeof providerConfig>, capture: Capture, context: unknown, approvedTopics: string[],
+  record?: {typeLocked: boolean; title: string; type: string; topic: string | null}) {
+  const messages = [{role:"system",content:instruction + (record ?
+    " Review the single targeted accepted Record. Return at most one supported replacement, or an empty suggestions array for no change. Respect its locked Type. Context is read-only. Cite only the target body." : "")},
+    {role:"user", content:JSON.stringify({rawText:capture.rawText,hintMode:capture.hintMode,typeHint:capture.typeHint,context,approvedTopics,record})}];
+  // UTF-8 byte length conservatively bounds tokenized content. Reserve capacity
+  // for schema, chat framing and output; an oversized target is never truncated.
+  if (Buffer.byteLength(JSON.stringify({messages,schema}),"utf8") + 1024 > 32768) throw badOutput();
   try {
     const response = await fetch(config.endpoint, { method: "POST", redirect: "error", cache: "no-store",
       signal: AbortSignal.timeout(25000), headers: { "Content-Type": "application/json", Authorization: "Bearer " + config.key },
       body: JSON.stringify({ model: config.model, max_completion_tokens: 8192,
         response_format: { type: "json_schema", json_schema: { name: "capture_organization", strict: true, schema } },
-        messages: [{ role: "system", content: instruction }, { role: "user", content: JSON.stringify({
-          rawText: capture.rawText, hintMode: capture.hintMode, typeHint: capture.typeHint, context, approvedTopics,
-        }) }] }),
+        messages }),
     });
     if (!response.ok) {
       await response.body?.cancel();
@@ -67,7 +72,11 @@ export async function generate(config: ReturnType<typeof providerConfig>, captur
     if (typeof content !== "string") badOutput();
     let value: unknown;
     try { value = JSON.parse(content); } catch { badOutput(); }
-    return validateSuggestions(value, capture);
+    if (record && value && typeof value === "object" && Object.keys(value).length === 1 && "suggestions" in value &&
+      Array.isArray(value.suggestions) && value.suggestions.length === 0) return [];
+    const proposals = validateSuggestions(value, capture);
+    if (record && (proposals.length > 1 || (record.typeLocked && proposals.some(p => p.type !== record.type)))) badOutput();
+    return proposals;
   } catch (error) {
     if (error instanceof ProjectError) throw error;
     throw unavailable();

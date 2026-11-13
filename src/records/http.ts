@@ -1,7 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { invalid, ProjectError, queryParams, uuid, type Identity } from "../projects/http";
-import { requireRow } from "../projects/rows";
 
 export function identifier(value: string | null) {
   if (!value || !uuid.test(value)) invalid("A UUID is required.");
@@ -35,14 +34,6 @@ export function reviewError(error: {code: string; message: string}): never {
   throw error;
 }
 
-export async function ownedRun(user: Identity, projectId: string, runId: string) {
-  identifier(projectId);
-  const {data,error} = await user.client.from("organizations").select("capture_id,captures!inner(hint_mode,projects!inner(catalog_version))")
-    .eq("owner_id",user.id).eq("project_id",projectId).eq("capture_id",identifier(runId)).maybeSingle();
-  if (error) throw error;
-  return requireRow(data);
-}
-
 export function collectionKey(name: string, filters: unknown[]) {
   return name + ":" + createHash("sha256").update(JSON.stringify(filters)).digest("hex");
 }
@@ -70,7 +61,7 @@ export async function review(request: Request, user: Identity, projectId: string
       if (typeof fields[key] === "string") fields[key] = fields[key].trim();
     }
   }
-  const result = await user.client.rpc("review_capture", {p_project: projectId,p_capture: captureId,p_operation: operation,
+  const result = operation === "review" ? await user.client.rpc("review_organization_run",{p_project:projectId,p_run:captureId,p_key:key,p_input:input}) : await user.client.rpc("review_capture", {p_project: projectId,p_capture: captureId,p_operation: operation,
     p_key: key,p_items: input.items,p_catalog: input.expectedCatalogVersion ?? null});
   if (result.error) reviewError(result.error);
   return result.data;

@@ -23,21 +23,19 @@ beforeEach(()=>{
 it("reads persisted identity, status and source without quota reservation or provider requests",async()=>{
   const id = crypto.randomUUID(), topicId = crypto.randomUUID();
   const now = new Date().toISOString();
-  transport.mockResolvedValueOnce(Response.json([{capture_id:runId,captures:{hint_mode:"locked",projects:{catalog_version:4}}}]))
-    .mockResolvedValueOnce(Response.json([{id,created_at:now,accepted_at:null,rejected_at:now,type:"idea",topic:"Notes",
-      title:"Reviewed",body:"Original",source_excerpt:"Original",reason:"Exact wording."}]))
-    .mockResolvedValueOnce(Response.json([{id:topicId,name:"Notes"}]));
+  transport.mockResolvedValueOnce(Response.json([{id,createdAt:now,kind:"create",captureId:runId,status:"rejected",version:2,
+    catalogVersion:4,typeLocked:true,after:{topic:{kind:"existing",topicId}},evidence:[{excerpt:"Original"}]}]));
   const res = await proposals(new Request(url),context);
   expect(res.status).toBe(200);
   expect(await res.json()).toMatchObject({nextCursor:null,data:[{id,captureId:runId,status:"rejected",version:2,
     catalogVersion:4,typeLocked:true,after:{topic:{kind:"existing",topicId}},evidence:[{excerpt:"Original"}]}]});
   const calls = transport.mock.calls.map(([target])=>new URL(String(target)));
-  expect(calls.map(call=>call.pathname)).toEqual(["/rest/v1/organizations","/rest/v1/capture_suggestions","/rest/v1/project_topics"]);
-  expect(calls.every(call=>call.searchParams.get("owner_id") === "eq."+userId && call.searchParams.get("project_id")==="eq."+projectId)).toBe(true);
+  expect(calls.map(call=>call.pathname)).toEqual(["/rest/v1/rpc/read_organization_runs"]);
+  expect(JSON.parse(String(transport.mock.calls[0][1]?.body))).toMatchObject({p_project:projectId,p_run:runId,p_collection:"proposals"});
 });
 
 it("returns the same 404 for an unknown run or another owner's run",async()=>{
-  transport.mockResolvedValue(Response.json([]));
+  transport.mockResolvedValue(Response.json({code:"PT404",message:"Resource not found."},{status:404}));
   expect((await proposals(new Request(url),context)).status).toBe(404);
   expect(transport).toHaveBeenCalledTimes(1);
 });
