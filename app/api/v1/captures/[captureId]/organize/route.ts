@@ -12,15 +12,18 @@ export function POST(request: Request, context: RouteContext<"/api/v1/captures/[
     const source = await client.from("captures").select(fields).eq("owner_id", id).eq("id", captureId).maybeSingle();
     if (source.error) throw source.error;
     const capture = captureFromRow(requireRow(source.data));
-    const saved = await client.from("organizations").select("capture_id").eq("owner_id", id).eq("capture_id", captureId).maybeSingle();
-    if (saved.error) throw saved.error;
-    if (saved.data) {
+    async function savedResult() {
+      const saved = await client.from("organizations").select("capture_id").eq("owner_id", id).eq("capture_id", captureId).maybeSingle();
+      if (saved.error) throw saved.error;
+      if (!saved.data) return null;
       const { data, error } = await client.from("capture_suggestions")
         .select("id,captureId:capture_id,type,topic,title,body,sourceExcerpt:source_excerpt,reason")
         .eq("owner_id", id).eq("capture_id", captureId).is("accepted_at", null).order("ordinal");
       if (error) throw error;
       return json({ data: { suggestions: data } });
     }
+    const saved = await savedResult();
+    if (saved) return saved;
     const config = providerConfig();
     const budget = await client.rpc("reserve_ai_call").setHeader("x-notewise-writer", config.writer);
     if (budget.error) throw unavailable();
@@ -33,6 +36,12 @@ export function POST(request: Request, context: RouteContext<"/api/v1/captures/[
     const items = await generate(config, capture, records.data, topics.data.map(topic => topic.name));
     const { data, error } = await client.rpc("publish_organization", { p_capture: captureId, p_items: items })
       .setHeader("x-notewise-writer", config.writer);
+    if (error?.code === "23505") {
+      // A competing publication can win the second unique index on the same
+      // Capture. Only acknowledge it after reading the canonical saved result.
+      const winner = await savedResult();
+      if (winner) return winner;
+    }
     if (error) databaseError(error);
     return json({ data: { suggestions: data } });
   });
