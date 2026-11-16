@@ -142,6 +142,7 @@ function OrganizationView({ projectId, api, reload, initialRunId }: {
           </section>
         </div>
         <section aria-labelledby="saved-proposals-heading"><h3 id="saved-proposals-heading">Saved proposals</h3>
+          {state.view.proposals.length > 0 && <Link href={`/projects/${projectId}/review?run=${run!.id}`}>Review this run</Link>}
           <p className="muted">Proposals stay separate from accepted records until you review them.</p>
           {!state.view.proposals.length && <p>{run!.generation === "finished" ? "No proposals for these targets." : "No saved proposals yet."}</p>}
           {state.view.proposals.map(item => <details className="entry run-proposal" key={item.id}>
