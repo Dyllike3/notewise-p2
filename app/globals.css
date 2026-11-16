@@ -81,6 +81,18 @@ dialog::backdrop { background: #182b2480; }
 .raw-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .radio-row { display: flex; gap: .5rem; align-items: center; margin-top: .4rem; }
 .radio-row input { accent-color: #204f3b; }
+.overview-entry { margin-top: 1rem; }
+.overview-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; margin-top: 2rem; }
+.overview-toolbar button[aria-pressed=true] { background: #204f3b; border-color: #204f3b; color: white; }
+.overview-results { margin-top: 1.5rem; }
+.overview-groups { display: grid; gap: 1.25rem; margin-block: 1rem; }
+.overview-count { display: inline-block; margin-left: .75rem; padding: .15rem .5rem; border-radius: 1rem; background: #edf2e9; font: 500 .85rem/1.4 var(--font-sans); vertical-align: middle; }
+.overview-record summary { cursor: pointer; font: 500 1.3rem/1.4 var(--font-serif); overflow-wrap: anywhere; }
+.overview-record[open] summary { margin-bottom: 1rem; }
+.overview-record > p + p { margin-top: .75rem; }
+.overview-record .back-link { margin: 1rem 0 0; text-decoration: underline; }
+.overview-excerpt { border-left: 3px solid #829a89; padding-left: 1rem; margin-top: 1rem; color: #4d6153; }
+.overview-error { margin-block: 1rem; }
 @media (max-width: 45rem) {
   .workspace-grid { grid-template-columns: minmax(0, 1fr); }
   .workspace-width { width: min(100% - 2rem, 38rem); }
