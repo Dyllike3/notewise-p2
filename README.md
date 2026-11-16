@@ -2,7 +2,20 @@
 
 Project Overview: [grouping, source navigation and verification](docs/OVERVIEW-UI.md).
 
-NoteWise is a living project workspace. Sign in at `/login` to open the Projects Dashboard. Supabase handles identity. Projects, original Captures and accepted Records are saved to Supabase PostgreSQL. In Capture History, choose **Organize capture** to generate suggestions or **Open saved review** to read existing proposals without an AI request. Edit and accept individual proposals, reject them, or keep the raw Capture. The Records tab also supports manual entry. Apply the additive review migration after the workspace and organization migrations before deploying this UI.
+NoteWise is a living project workspace. Sign in at `/login` to open the Projects Dashboard. Supabase handles identity. Projects, original Captures and accepted Records are saved to Supabase PostgreSQL. In Capture History, choose **Organize capture** to generate suggestions or **Open saved review** to read existing proposals without an AI request. Edit and accept individual proposals, reject them, or keep the raw Capture. The Records tab also supports manual entry. Apply all seven migrations in order before deploying the integrated workspace.
+
+## Submission documents
+
+| For | Read |
+|---|---|
+| Grader and release owner | [Final submission checklist](docs/SUBMISSION-CHECKLIST.md), [partner contributions](docs/CONTRIBUTIONS.md) and [sprint evidence](docs/SPRINT-EVIDENCE.md) |
+| API consumers | [OpenAPI 3.1 specification](docs/openapi.yaml) for the implemented REST endpoints and [API contract](docs/API-CONTRACT.md) for semantics and planned work |
+| System design | [Application architecture diagram](docs/ARCHITECTURE-DIAGRAM.md) and [PostgreSQL schema diagram](docs/DATABASE-SCHEMA.md) |
+| Development and release | [Setup and deployment guide](docs/SETUP-DEPLOYMENT.md) for local, preview and production environments |
+
+The v1 Record PATCH and DELETE operations described in the design contract have no standalone route handlers at this baseline. The OpenAPI file lists the implemented surface.
+
+For the complete local workflow, follow the [integrated demo runbook](docs/INTEGRATED-DEMO-RUNBOOK.md) and [release verification report](docs/INTEGRATION-REPORT.md).
 
 ## Local development
 
@@ -31,7 +44,7 @@ Auth cookies are host-only and HTTP-only, with SameSite=Lax and Secure in produc
 
 ## Workspace database
 
-The versioned SQL under `supabase/migrations/` creates the Projects, Captures and Records tables, owner policies, foreign keys and indexes. The project API verifies cookie-session claims and scopes each read or mutation to that owner. Authenticated database clients can edit project names and descriptions. Capture creation uses a project-scoped submission key. Record writes remain reserved for the review workflow. Project deletion cascades to its contents.
+The versioned SQL under `supabase/migrations/` creates the Projects, Captures and Records tables, owner policies, foreign keys and indexes. The project API verifies cookie-session claims and scopes each read or mutation to that owner. Authenticated database clients can edit project names and descriptions. Capture creation uses a project-scoped submission key. Record creation uses explicit review or manual-entry RPCs. Project deletion cascades to its contents.
 
 For a fresh disposable stack, `supabase start` from the repository root applies the migrations. For an existing disposable local stack, run `npx --yes supabase@3.1.0 migration up --local`. Run the PostgreSQL checks from a shell with input redirection:
 
@@ -101,7 +114,7 @@ npm run test:e2e
 npx --yes supabase@3.1.0 stop --no-backup
 ```
 
-The final command discards the disposable test data. Playwright runs the production app on port 3100 in desktop and mobile Chromium viewports. On Linux, use `npx playwright install --with-deps chromium`. PR CI starts its own local Auth, PostgreSQL and PostgREST services, scans source for secrets and runs the checks above.
+The final command discards the disposable test data. Playwright runs the production app on port 3200 in desktop and mobile Chromium viewports. On Linux, use `npx playwright install --with-deps chromium`. PR CI starts its own local Auth, PostgreSQL and PostgREST services, scans source for secrets and runs the checks above.
 
 ## Organization scope and recovery
 
@@ -109,6 +122,6 @@ See [the organization UI guide](docs/ORGANIZATION-RUNS-UI.md) for New/Selected/A
 
 Persistent Review and approved Topic management: [workflow, recovery and test boundaries](docs/REVIEW-TOPICS-UI.md). The Project workspace links to both pages. Run the isolated desktop/mobile UI checks with `npm run test:review`; the normal `npm run test:e2e` suite also exercises the real disposable Supabase flows.
 
-Project Summary: [saved results, citations, coverage and safe refresh](docs/SUMMARY-UI.md). Open it from the Project workspace. The in-app [workspace guide](/help/workspace) explains the user flow. Run isolated desktop/mobile checks with `npm run test:summary`.
+Project Summary: [saved results, citations, coverage and safe refresh](docs/SUMMARY-UI.md). Open it from the Project workspace. The in-app workspace guide at `/help/workspace` explains the user flow. Run isolated desktop/mobile checks with `npm run test:summary`.
 
 Keyboard/mobile validation: [accessibility changes, browser test boundaries and integration checklist](docs/ACCESSIBILITY-VALIDATION.md). Run isolated desktop/mobile keyboard journeys with `npm run test:accessibility`.
