@@ -61,6 +61,7 @@ function ReviewContents({ projectId, base, client, initialRunId, refreshBase, re
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
   }, [runId]);
   return <>
+    <p className="muted">Topic catalog version {base.catalog.version}</p>
     <label className="review-run-picker">Saved organization<select value={runId} onChange={event => setRunId(event.target.value)}>
       <option value="">Choose a run</option>{!base.runs.some(run => run.id === runId) && runId && <option value={runId}>Linked run</option>}
       {base.runs.map(run => <option value={run.id} key={run.id}>{run.mode} · {new Date(run.createdAt).toLocaleString()} · {run.pendingProposals} pending</option>)}</select></label>

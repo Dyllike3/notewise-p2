@@ -73,6 +73,7 @@ it("preserves a draft after a catalog conflict and requires renewed human review
   fireEvent.click(screen.getByRole("checkbox", { name: "I am making this decision now" }));
   fireEvent.click(screen.getByRole("button", { name: "Accept reviewed proposal" }));
   const acknowledgement = await screen.findByRole<HTMLInputElement>("checkbox", { name: /I reviewed the updated evidence and Topics/i });
+  await screen.findByText("Topic catalog version 2");
   await vi.waitFor(() => expect(acknowledgement.disabled).toBe(false));
   expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Reviewed title" }).value).toBe("Keep this draft");
   fireEvent.click(screen.getByRole("checkbox", { name: /I reviewed the updated evidence and Topics/i }));
