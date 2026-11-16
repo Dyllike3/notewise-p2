@@ -1,6 +1,8 @@
 // A loopback-only Chat Completions fixture. No external requests or credentials.
 import { createServer } from "node:http";
 
+const transientFailures = new Set();
+
 createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/health") { res.writeHead(200).end(); return; }
   if (req.method !== "POST" || req.url !== "/v1/chat/completions") { res.writeHead(404).end(); return; }
@@ -29,6 +31,9 @@ createServer(async (req, res) => {
     }
     const { rawText } = JSON.parse(messages[1].content);
     if (rawText === "Provider outage fixture") { res.writeHead(503).end(); return; }
+    if (rawText.startsWith("Recoverable outage fixture ") && !transientFailures.has(rawText)) {
+      transientFailures.add(rawText); res.writeHead(503).end(); return;
+    }
     const suggestions = ["Maybe use PostgreSQL.", "Maybe use PostgreSQL. A second note."].includes(rawText.trim()) ? [{
       type: "idea", topic: null, title: "PostgreSQL", body: rawText.trim(),
       sourceExcerpt: rawText.trim(), reason: "Tentative wording.",

@@ -100,3 +100,7 @@ npx --yes supabase@3.1.0 stop --no-backup
 ```
 
 The final command discards the disposable test data. Playwright runs the production app on port 3100 in desktop and mobile Chromium viewports. On Linux, use `npx playwright install --with-deps chromium`. PR CI starts its own local Auth, PostgreSQL and PostgREST services, scans source for secrets and runs the checks above.
+
+## Organization scope and recovery
+
+See [the organization UI guide](docs/ORGANIZATION-RUNS-UI.md) for New/Selected/All scope, explicit checkpoints and safe retries.
