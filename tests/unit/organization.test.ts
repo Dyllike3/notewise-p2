@@ -12,14 +12,21 @@ const proposal = (text: string, type: RecordType) => ({
   type, topic: null, title: text.trim(), body: text, sourceExcerpt: text, reason: "Based on the capture.",
 });
 
-async function organize(text: string, output: unknown, hint: Partial<Capture> = {}) {
+async function organize(text: string, output: unknown, hint: Partial<Capture> = {}, concurrent = false) {
   const { createClient } = await import("@supabase/supabase-js");
   const row = { id: randomUUID(), owner_id: owner, project_id: randomUUID(), created_at: new Date().toISOString(),
     raw_text: text, hint_mode: hint.hintMode ?? "auto", type_hint: hint.typeHint ?? null };
+  let published = false;
   const database = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith("/captures")) return Response.json([row]);
-    if (url.pathname.endsWith("/organizations") || url.pathname.endsWith("/records")) return Response.json([]);
+    if (url.pathname.endsWith("/organizations")) return Response.json(published ? [{capture_id:row.id}] : []);
+    if (url.pathname.endsWith("/capture_suggestions")) {
+      expect(url.searchParams.get("owner_id")).toBe("eq." + owner);
+      expect(url.searchParams.get("capture_id")).toBe("eq." + row.id);
+      return Response.json([{...proposal(text,"idea"),id:"winning-proposal",captureId:row.id}]);
+    }
+    if (url.pathname.endsWith("/records")) return Response.json([]);
     if (url.pathname.endsWith("/project_topics")) {
       expect(url.searchParams.get("owner_id")).toBe("eq." + owner);
       expect(url.searchParams.get("project_id")).toBe("eq." + row.project_id);
@@ -27,6 +34,7 @@ async function organize(text: string, output: unknown, hint: Partial<Capture> = 
     }
     if (url.pathname.endsWith("/rpc/reserve_ai_call")) return Response.json(true);
     if (url.pathname.endsWith("/rpc/publish_organization")) {
+      if(concurrent) {published=true;return Response.json({code:"23505",message:"duplicate key"},{status:409});}
       const payload = JSON.parse(String(init?.body)).p_items;
       return Response.json(payload.map((p: object) => ({ ...p, captureId: row.id, id: randomUUID() })));
     }
@@ -112,4 +120,9 @@ it("maps malformed replies, timeout, provider outage and rate limits to recovera
     expect((await res.json()).error.code).toBe(code);
     if (status === 429) expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
   }
+});
+it("returns the winning saved proposal when a concurrent first publication hits a uniqueness constraint",async()=>{
+  const response=await organize("Maybe use SQL.",{suggestions:[proposal("Maybe use SQL.","idea")]},{},true);
+  expect(response.status).toBe(200);
+  expect((await response.json()).data.suggestions[0].id).toBe("winning-proposal");
 });
