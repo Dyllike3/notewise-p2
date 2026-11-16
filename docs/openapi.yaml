@@ -1,0 +1,2929 @@
+openapi: 3.1.0
+info:
+  title: NoteWise Living Knowledge Workspace API
+  version: 2026.11.15
+  description: >-
+    Implemented JSON Route Handlers on integration/final-release. Sign in at /login on the deployment origin. Browsers send the
+    host-specific Supabase session cookies. Do not paste session credentials into a hosted API editor. Origin
+    must match on writes. All responses are private, no-store. Unexpected or repeated query parameters are
+    rejected. UUID identifiers and ISO timestamps use camelCase wire fields. An endpoint with no requestBody
+    expects an empty body. See API-CONTRACT.md for design history. Browser Auth callbacks and
+    Supabase-internal RPCs are outside this REST surface.
+servers:
+  - url: /
+tags:
+  - name: Workspace v1
+    description: Projects, Captures and accepted Records.
+  - name: Organization v2
+    description: Project-wide organization, controlled Topics, review and synthesis.
+security:
+  - session: []
+paths:
+  /api/v1/projects:
+    parameters: []
+    get:
+      tags:
+        - Workspace v1
+      operationId: listProjects
+      summary: List your Projects, newest first
+      description: List your Projects, newest first
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                  - nextCursor
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Project'
+                  nextCursor:
+                    type:
+                      - string
+                      - 'null'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+    post:
+      tags:
+        - Workspace v1
+      operationId: createProject
+      summary: Create a Project
+      description: Create a Project
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProject'
+      responses:
+        '201':
+          description: Created.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v1/projects/{projectId}:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    patch:
+      tags:
+        - Workspace v1
+      operationId: renameProject
+      summary: Update a Project name or description
+      description: Update a Project name or description
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditProject'
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+    delete:
+      tags:
+        - Workspace v1
+      operationId: deleteProject
+      summary: Confirm deletion of the Project and its contents
+      description: Confirm deletion of the Project and its contents
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - name: confirm
+          in: query
+          schema:
+            type: string
+            const: 'true'
+          description: Explicit confirmation is required.
+          required: true
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Deleted'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v1/projects/{projectId}/captures:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Workspace v1
+      operationId: listCaptures
+      summary: Read original Captures, newest first
+      description: Read original Captures, newest first
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                  - nextCursor
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Capture'
+                  nextCursor:
+                    type:
+                      - string
+                      - 'null'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+    post:
+      tags:
+        - Workspace v1
+      operationId: createCapture
+      summary: Save immutable input before organization
+      description: Save immutable input before organization
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCapture'
+            example:
+              rawText: Maybe use PostgreSQL.
+              hintMode: prefer
+              typeHint: idea
+      responses:
+        '201':
+          description: Created.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Capture'
+              example:
+                data:
+                  id: 11111111-1111-4111-8111-111111111111
+                  projectId: 22222222-2222-4222-8222-222222222222
+                  rawText: Maybe use PostgreSQL.
+                  hintMode: prefer
+                  typeHint: idea
+                  createdAt: '2026-11-15T12:00:00Z'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v1/projects/{projectId}/records:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Workspace v1
+      operationId: listRecords
+      summary: Search accepted Records, newest first
+      description: Search accepted Records, newest first
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/RecordType'
+          description: Exact Type.
+          required: false
+        - name: topic
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 120
+          description: Topic label. Omit unknownTopic.
+          required: false
+        - name: unknownTopic
+          in: query
+          schema:
+            const: 'true'
+          description: Only without a Topic. Omit topic.
+          required: false
+        - name: q
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Keyword filter.
+          required: false
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                  - nextCursor
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Record'
+                  nextCursor:
+                    type:
+                      - string
+                      - 'null'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+    post:
+      tags:
+        - Workspace v1
+      operationId: createRecord
+      summary: Create a human-authored Record, optionally linked to a Capture
+      description: >-
+        Supply reviewed fields. A Decision needs explicit confirmation. Respect a linked Capture’s Type lock
+        or explicitly unlock it.
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRecord'
+      responses:
+        '201':
+          description: Created.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Record'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v1/captures/{captureId}/organize:
+    parameters:
+      - $ref: '#/components/parameters/captureId'
+    post:
+      tags:
+        - Workspace v1
+      operationId: organizeCapture
+      summary: Generate or reopen canonical Capture suggestions
+      description: >-
+        No body. An explicit first request can call the provider. A saved empty result is valid. Repeated
+        reads retain canonical IDs. No Record is accepted here.
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Organized'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '502':
+          $ref: '#/components/responses/Error502'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v1/captures/{captureId}/accept:
+    parameters:
+      - $ref: '#/components/parameters/captureId'
+    post:
+      tags:
+        - Workspace v1
+      operationId: acceptSuggestions
+      summary: Accept reviewed Capture suggestions atomically
+      description: Accept reviewed Capture suggestions atomically
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptSuggestions'
+      responses:
+        '201':
+          description: Created.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/RecordList'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v1/records/{recordId}/re-evaluate:
+    parameters:
+      - $ref: '#/components/parameters/recordId'
+    post:
+      tags:
+        - Workspace v1
+      operationId: reevaluateV1
+      summary: Propose a legacy classification change
+      description: >-
+        Use unresolved fields and up to eight recent authorized Records. A null suggestion means no change.
+        This operation does not store a v2 review result.
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpectedVersion'
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/LegacyReevaluation'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '502':
+          $ref: '#/components/responses/Error502'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v2/projects/{projectId}/topics:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Organization v2
+      operationId: getCatalog
+      summary: Read the approved Topic catalog and its version
+      description: Read the approved Topic catalog and its version
+      parameters: []
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Catalog'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+    post:
+      tags:
+        - Organization v2
+      operationId: createTopic
+      summary: Approve a new Topic within the four-Topic cap
+      description: Approve a new Topic within the four-Topic cap
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTopic'
+      responses:
+        '201':
+          description: Created.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Catalog'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v2/projects/{projectId}/topics/{topicId}:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/topicId'
+    patch:
+      tags:
+        - Organization v2
+      operationId: renameTopic
+      summary: Rename an approved Topic with version checks
+      description: Rename an approved Topic with version checks
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameTopic'
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Catalog'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v2/projects/{projectId}/topics/{topicId}/merge-preview:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/topicId'
+    get:
+      tags:
+        - Organization v2
+      operationId: previewMerge
+      summary: Preview how many Records would move
+      description: Preview how many Records would move
+      parameters:
+        - name: destinationId
+          in: query
+          schema:
+            type: string
+            format: uuid
+          description: Distinct approved Topic in this Project.
+          required: true
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MergePreview'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v2/projects/{projectId}/topics/{topicId}/merge:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/topicId'
+    post:
+      tags:
+        - Organization v2
+      operationId: mergeTopics
+      summary: Confirm the previewed merge and retain all Records
+      description: Confirm the previewed merge and retain all Records
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmMerge'
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Catalog'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v2/projects/{projectId}/legacy-topic-labels:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Organization v2
+      operationId: listLegacyLabels
+      summary: List unmapped legacy labels and counts in label order
+      description: List unmapped legacy labels and counts in label order
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                  - nextCursor
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LegacyLabel'
+                  nextCursor:
+                    type:
+                      - string
+                      - 'null'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v2/projects/{projectId}/legacy-topic-labels/map:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    post:
+      tags:
+        - Organization v2
+      operationId: mapLegacyLabel
+      summary: Map an exact legacy label to an approved Topic
+      description: Map an exact legacy label to an approved Topic
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MapLabel'
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Mapping'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v2/projects/{projectId}/runs:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Organization v2
+      operationId: listRuns
+      summary: List stored runs, newest first
+      description: List stored runs, newest first
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                  - nextCursor
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Run'
+                  nextCursor:
+                    type:
+                      - string
+                      - 'null'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+    post:
+      tags:
+        - Organization v2
+      operationId: startRun
+      summary: Freeze targets and versions for New, Selected or All
+      description: >-
+        Creates the run. Reading context grants no permission to edit it. Advance explicitly to process a
+        checkpoint.
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartRun'
+            example:
+              scope:
+                mode: selected
+                targets:
+                  - kind: capture
+                    id: 11111111-1111-4111-8111-111111111111
+              includeRecordContext: true
+      responses:
+        '201':
+          description: Created.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Run'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v2/projects/{projectId}/runs/{runId}:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/runId'
+    get:
+      tags:
+        - Organization v2
+      operationId: getRun
+      summary: Reopen saved progress without generation
+      description: Reopen saved progress without generation
+      parameters: []
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Run'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v2/projects/{projectId}/runs/{runId}/targets:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/runId'
+    get:
+      tags:
+        - Organization v2
+      operationId: listTargets
+      summary: Read frozen targets in ordinal order
+      description: Read frozen targets in ordinal order
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                  - nextCursor
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Target'
+                  nextCursor:
+                    type:
+                      - string
+                      - 'null'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v2/projects/{projectId}/runs/{runId}/proposals:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/runId'
+    get:
+      tags:
+        - Organization v2
+      operationId: listProposals
+      summary: Read saved review proposals, newest first
+      description: Read saved review proposals, newest first
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - pending
+              - stale
+              - accepted
+              - rejected
+          description: Optional status filter.
+          required: false
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                  - nextCursor
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Proposal'
+                  nextCursor:
+                    type:
+                      - string
+                      - 'null'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v2/projects/{projectId}/runs/{runId}/advance:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/runId'
+    post:
+      tags:
+        - Organization v2
+      operationId: advanceRun
+      summary: Advance one foreground checkpoint
+      description: Advance one foreground checkpoint
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpectedVersion'
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Run'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '502':
+          $ref: '#/components/responses/Error502'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v2/projects/{projectId}/runs/{runId}/review:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/runId'
+    post:
+      tags:
+        - Organization v2
+      operationId: reviewRun
+      summary: Apply explicit human decisions to the saved proposals
+      description: >-
+        Version-check the catalog and proposals. Only accepted items create or update Records. Reject consumes
+        the reviewed proposal without changing Record content.
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Review'
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ReviewResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v2/projects/{projectId}/overview:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Organization v2
+      operationId: getOverview
+      summary: Page through accepted Records for grouping
+      description: Page through accepted Records for grouping
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: groupBy
+          in: query
+          schema:
+            type: string
+            enum:
+              - type
+              - topic
+          description: Client groups these flat rows by Type or Topic ID. Preserve the grouping when following cursors.
+          required: true
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                  - nextCursor
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OverviewRecord'
+                  nextCursor:
+                    type:
+                      - string
+                      - 'null'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v2/projects/{projectId}/summary:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    get:
+      tags:
+        - Organization v2
+      operationId: getSummary
+      summary: Read the saved Summary or null
+      description: Read the saved Summary or null
+      parameters: []
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SavedSummary'
+              example:
+                data: null
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/v2/projects/{projectId}/summary/refresh:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+    post:
+      tags:
+        - Organization v2
+      operationId: refreshSummary
+      summary: Refresh a cited Summary of Project evidence
+      description: >-
+        No body. Checks evidence before publication. Insufficient independent sources can yield empty claims.
+        The accepted Records remain intact.
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Key'
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Summary'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '502':
+          $ref: '#/components/responses/Error502'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/v2/projects/{projectId}/records/{recordId}/re-evaluate:
+    parameters:
+      - $ref: '#/components/parameters/projectId'
+      - $ref: '#/components/parameters/recordId'
+    post:
+      tags:
+        - Organization v2
+      operationId: reevaluateRecord
+      summary: Save a reviewable re-evaluation or a no-change result
+      description: >-
+        Only Unsorted or unresolved controlled Topic is eligible. Preserve the Type lock. Context is up to
+        eight recent same-Project accepted Records. Reopen by runId without a provider call. Null proposalId
+        records no change.
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpectedVersion'
+      responses:
+        '200':
+          description: Successful result.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+              description: Personalized response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Reevaluation'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '502':
+          $ref: '#/components/responses/Error502'
+        '503':
+          $ref: '#/components/responses/Error503'
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: sb-<project-ref>-auth-token
+      description: >-
+        Logical cookie name. Supabase SSR derives it from the deployment project and can chunk it across
+        several cookies. Use a same-origin signed-in browser.
+  parameters:
+    Origin:
+      name: Origin
+      in: header
+      schema:
+        type: string
+        format: uri
+      description: Browser-supplied origin. Its protocol and authority must match this request.
+      required: true
+    Key:
+      name: Idempotency-Key
+      in: header
+      schema:
+        type: string
+        format: uuid
+      description: >-
+        Generate once per logical submission. Reuse the key and identical input after an uncertain
+        acknowledgement.
+      required: true
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+      description: Maximum items in this page.
+      required: false
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9_-]+$
+      description: Opaque continuation returned by this collection. Preserve identity, scope and filters.
+      required: false
+    projectId:
+      name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: UUID of the project in the authenticated workspace.
+    recordId:
+      name: recordId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: UUID of the record in the authenticated workspace.
+    captureId:
+      name: captureId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: UUID of the capture in the authenticated workspace.
+    topicId:
+      name: topicId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: UUID of the topic in the authenticated workspace.
+    runId:
+      name: runId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: UUID of the run in the authenticated workspace.
+  responses:
+    Error400:
+      description: Invalid UUID, query, JSON, fields or confirmation. See error.field when supplied.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+            const: private, no-store
+          description: Personalized response.
+    Error401:
+      description: Missing or invalid authenticated session.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            error:
+              code: unauthenticated
+              message: Sign in to access projects.
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+            const: private, no-store
+          description: Personalized response.
+    Error403:
+      description: Missing or foreign Origin on a write.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+            const: private, no-store
+          description: Personalized response.
+    Error404:
+      description: Resource missing or outside this owner or project.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+            const: private, no-store
+          description: Personalized response.
+    Error409:
+      description: >-
+        Conflict. Inspect error.code before retrying. Reload stale versions or resolve conflicting inputs. An
+        active operation returns Retry-After: 2.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+            const: private, no-store
+          description: Personalized response.
+        Retry-After:
+          description: Only for operationInProgress, in seconds.
+          schema:
+            type: string
+            const: '2'
+    Error429:
+      description: 'Provider budget exhausted. Retry-After: 60.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+            const: private, no-store
+          description: Personalized response.
+        Retry-After:
+          description: Seconds until retry.
+          schema:
+            type: string
+            const: '60'
+    Error500:
+      description: Unexpected server or data-access failure.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+            const: private, no-store
+          description: Personalized response.
+    Error502:
+      description: Provider output or evidence failed validation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+            const: private, no-store
+          description: Personalized response.
+    Error503:
+      description: Provider or server-side generation configuration unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+      headers:
+        Cache-Control:
+          schema:
+            type: string
+            const: private, no-store
+          description: Personalized response.
+  schemas:
+    RecordType:
+      type: string
+      enum:
+        - idea
+        - question
+        - decision
+        - task
+        - reference
+        - unsorted
+    Project:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          oneOf:
+            - type: string
+              minLength: 1
+              maxLength: 1000
+            - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - description
+        - createdAt
+        - updatedAt
+    CreateProject:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          oneOf:
+            - type: string
+              minLength: 1
+              maxLength: 1000
+            - type: 'null'
+      required:
+        - name
+    EditProject:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          oneOf:
+            - type: string
+              minLength: 1
+              maxLength: 1000
+            - type: 'null'
+      minProperties: 1
+    Deleted:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+      required:
+        - id
+    Capture:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          properties:
+            id:
+              type: string
+              format: uuid
+            projectId:
+              type: string
+              format: uuid
+            rawText:
+              type: string
+              minLength: 1
+              maxLength: 5000
+            createdAt:
+              type: string
+              format: date-time
+            hintMode:
+              const: auto
+            typeHint:
+              type: 'null'
+          required:
+            - id
+            - projectId
+            - rawText
+            - createdAt
+            - hintMode
+            - typeHint
+        - type: object
+          additionalProperties: false
+          properties:
+            id:
+              type: string
+              format: uuid
+            projectId:
+              type: string
+              format: uuid
+            rawText:
+              type: string
+              minLength: 1
+              maxLength: 5000
+            createdAt:
+              type: string
+              format: date-time
+            hintMode:
+              type: string
+              enum:
+                - prefer
+                - locked
+            typeHint:
+              $ref: '#/components/schemas/RecordType'
+          required:
+            - id
+            - projectId
+            - rawText
+            - createdAt
+            - hintMode
+            - typeHint
+    CreateCapture:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          properties:
+            rawText:
+              type: string
+              minLength: 1
+              maxLength: 5000
+            hintMode:
+              const: auto
+            typeHint:
+              type: 'null'
+          required:
+            - rawText
+        - type: object
+          additionalProperties: false
+          properties:
+            rawText:
+              type: string
+              minLength: 1
+              maxLength: 5000
+            hintMode:
+              type: string
+              enum:
+                - prefer
+                - locked
+            typeHint:
+              $ref: '#/components/schemas/RecordType'
+          required:
+            - rawText
+            - hintMode
+            - typeHint
+      description: >-
+        The raw text is preserved, including surrounding whitespace. All-whitespace text, invalid Unicode and
+        embedded NUL are rejected. For a preferred or locked hint, send both fields.
+    Record:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        captureId:
+          oneOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+        sourceExcerpt:
+          oneOf:
+            - type: string
+              minLength: 1
+            - type: 'null'
+        type:
+          $ref: '#/components/schemas/RecordType'
+        topic:
+          oneOf:
+            - type: string
+              minLength: 1
+              maxLength: 120
+            - type: 'null'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        body:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        typeLocked:
+          type: boolean
+        taskDone:
+          type: boolean
+        version:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - projectId
+        - captureId
+        - sourceExcerpt
+        - type
+        - topic
+        - title
+        - body
+        - typeLocked
+        - taskDone
+        - version
+        - createdAt
+        - updatedAt
+    OverviewRecord:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        captureId:
+          oneOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+        sourceExcerpt:
+          oneOf:
+            - type: string
+              minLength: 1
+            - type: 'null'
+        type:
+          $ref: '#/components/schemas/RecordType'
+        topic:
+          oneOf:
+            - type: string
+              minLength: 1
+              maxLength: 120
+            - type: 'null'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        body:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        typeLocked:
+          type: boolean
+        taskDone:
+          type: boolean
+        version:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        topicId:
+          oneOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+      required:
+        - id
+        - projectId
+        - captureId
+        - sourceExcerpt
+        - type
+        - topic
+        - title
+        - body
+        - typeLocked
+        - taskDone
+        - version
+        - createdAt
+        - updatedAt
+        - topicId
+    CreateRecord:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          $ref: '#/components/schemas/RecordType'
+        topic:
+          oneOf:
+            - type: string
+              minLength: 1
+              maxLength: 120
+            - type: 'null'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        body:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        captureId:
+          oneOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+        unlockType:
+          const: true
+        confirmDecision:
+          const: true
+      required:
+        - type
+        - topic
+        - title
+        - body
+      description: >-
+        All four content fields are required. A Decision requires confirmDecision: true. Omit this flag for
+        other Types. unlockType is only available for a linked locked Capture.
+    Suggestion:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        captureId:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/RecordType'
+        topic:
+          oneOf:
+            - type: string
+              minLength: 1
+              maxLength: 120
+            - type: 'null'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        body:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+        sourceExcerpt:
+          type: string
+          minLength: 1
+          maxLength: 5000
+      required:
+        - id
+        - captureId
+        - type
+        - topic
+        - title
+        - body
+        - reason
+        - sourceExcerpt
+    Organized:
+      type: object
+      additionalProperties: false
+      properties:
+        suggestions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Suggestion'
+          minItems: 0
+          maxItems: 6
+      required:
+        - suggestions
+    AcceptSuggestions:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              suggestionId:
+                type: string
+                format: uuid
+              type:
+                $ref: '#/components/schemas/RecordType'
+              topic:
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 120
+                  - type: 'null'
+              title:
+                type: string
+                minLength: 1
+                maxLength: 160
+              body:
+                type: string
+                minLength: 1
+                maxLength: 5000
+              unlockType:
+                const: true
+              confirmDecision:
+                const: true
+            required:
+              - suggestionId
+              - type
+              - topic
+              - title
+              - body
+          minItems: 1
+          maxItems: 6
+      required:
+        - items
+    RecordList:
+      type: array
+      items:
+        $ref: '#/components/schemas/Record'
+    ExpectedVersion:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      required:
+        - expectedVersion
+    LegacyReevaluation:
+      type: object
+      additionalProperties: false
+      properties:
+        recordId:
+          type: string
+          format: uuid
+        baseVersion:
+          type: integer
+          minimum: 1
+        suggestion:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              properties:
+                type:
+                  type: string
+                  enum:
+                    - idea
+                    - question
+                    - decision
+                    - task
+                    - reference
+                topic:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                reason:
+                  type: string
+                  minLength: 1
+                sourceRecordIds:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+              required:
+                - reason
+                - sourceRecordIds
+              anyOf:
+                - required:
+                    - type
+                  properties:
+                    type:
+                      type: string
+                      enum:
+                        - idea
+                        - question
+                        - decision
+                        - task
+                        - reference
+                - required:
+                    - topic
+                  properties:
+                    topic:
+                      type: string
+                      minLength: 1
+                      maxLength: 120
+            - type: 'null'
+      required:
+        - recordId
+        - baseVersion
+        - suggestion
+    Topic:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        version:
+          type: integer
+          minimum: 1
+      required:
+        - id
+        - projectId
+        - name
+        - version
+    Catalog:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        maxActive:
+          const: 4
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/Topic'
+          minItems: 0
+          maxItems: 4
+      required:
+        - version
+        - maxActive
+        - topics
+    CreateTopic:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        expectedCatalogVersion:
+          type: integer
+          minimum: 1
+      required:
+        - name
+        - expectedCatalogVersion
+    RenameTopic:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        expectedCatalogVersion:
+          type: integer
+          minimum: 1
+        expectedVersion:
+          type: integer
+          minimum: 1
+      required:
+        - name
+        - expectedCatalogVersion
+        - expectedVersion
+    MergePreview:
+      type: object
+      additionalProperties: false
+      properties:
+        sourceId:
+          type: string
+          format: uuid
+        destinationId:
+          type: string
+          format: uuid
+        affectedRecords:
+          type: integer
+          minimum: 0
+        expectedCatalogVersion:
+          type: integer
+          minimum: 1
+        previewToken:
+          type: string
+          minLength: 1
+      required:
+        - sourceId
+        - destinationId
+        - affectedRecords
+        - expectedCatalogVersion
+        - previewToken
+    ConfirmMerge:
+      type: object
+      additionalProperties: false
+      properties:
+        destinationId:
+          type: string
+          format: uuid
+        expectedCatalogVersion:
+          type: integer
+          minimum: 1
+        previewToken:
+          type: string
+          minLength: 1
+        confirm:
+          const: true
+      required:
+        - destinationId
+        - expectedCatalogVersion
+        - previewToken
+        - confirm
+    LegacyLabel:
+      type: object
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 120
+        recordCount:
+          type: integer
+          minimum: 0
+      required:
+        - label
+        - recordCount
+    MapLabel:
+      type: object
+      additionalProperties: false
+      properties:
+        legacyLabel:
+          type: string
+          minLength: 1
+          maxLength: 120
+        topicId:
+          type: string
+          format: uuid
+        expectedCatalogVersion:
+          type: integer
+          minimum: 1
+      required:
+        - legacyLabel
+        - topicId
+        - expectedCatalogVersion
+    Mapping:
+      type: object
+      additionalProperties: false
+      properties:
+        mappedRecords:
+          type: integer
+          minimum: 0
+      required:
+        - mappedRecords
+    EntityRef:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum:
+            - capture
+            - record
+        id:
+          type: string
+          format: uuid
+      required:
+        - kind
+        - id
+    StartRun:
+      type: object
+      additionalProperties: false
+      properties:
+        scope:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              properties:
+                mode:
+                  type: string
+                  enum:
+                    - new
+                    - all
+              required:
+                - mode
+            - type: object
+              additionalProperties: false
+              properties:
+                mode:
+                  const: selected
+                targets:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/EntityRef'
+                  minItems: 1
+                  maxItems: 100
+              required:
+                - mode
+                - targets
+        includeRecordContext:
+          type: boolean
+      required:
+        - scope
+        - includeRecordContext
+      description: >-
+        A selected scope must contain distinct authorized references. A context Record is not a writable
+        target unless selected independently.
+    Run:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        mode:
+          type: string
+          enum:
+            - new
+            - selected
+            - all
+        includeRecordContext:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          minimum: 1
+        generation:
+          type: string
+          enum:
+            - queued
+            - running
+            - failed
+            - finished
+        totalTargets:
+          type: integer
+          minimum: 0
+        completedTargets:
+          type: integer
+          minimum: 0
+        pendingProposals:
+          type: integer
+          minimum: 0
+        lastError:
+          oneOf:
+            - type: string
+              enum:
+                - aiUnavailable
+                - invalidAiOutput
+                - rateLimited
+            - type: 'null'
+      required:
+        - id
+        - projectId
+        - mode
+        - includeRecordContext
+        - createdAt
+        - version
+        - generation
+        - totalTargets
+        - completedTargets
+        - pendingProposals
+        - lastError
+    Target:
+      type: object
+      additionalProperties: false
+      properties:
+        ref:
+          $ref: '#/components/schemas/EntityRef'
+        baseVersion:
+          oneOf:
+            - type: integer
+              minimum: 1
+            - type: 'null'
+        outcome:
+          type: string
+          enum:
+            - pending
+            - proposed
+            - empty
+            - reused
+            - stale
+            - deleted
+      required:
+        - ref
+        - baseVersion
+        - outcome
+    TopicChoice:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          properties:
+            kind:
+              const: unassigned
+          required:
+            - kind
+        - type: object
+          additionalProperties: false
+          properties:
+            kind:
+              const: existing
+            topicId:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - topicId
+        - type: object
+          additionalProperties: false
+          properties:
+            kind:
+              const: candidate
+            name:
+              type: string
+              minLength: 1
+              maxLength: 120
+          required:
+            - kind
+            - name
+    CaptureEvidence:
+      type: object
+      additionalProperties: false
+      properties:
+        source:
+          type: object
+          additionalProperties: false
+          properties:
+            kind:
+              const: capture
+            id:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - id
+        recordVersion:
+          type: 'null'
+        excerpt:
+          type: string
+          minLength: 1
+      required:
+        - source
+        - recordVersion
+        - excerpt
+    Evidence:
+      oneOf:
+        - $ref: '#/components/schemas/CaptureEvidence'
+        - type: object
+          additionalProperties: false
+          properties:
+            source:
+              type: object
+              additionalProperties: false
+              properties:
+                kind:
+                  const: record
+                id:
+                  type: string
+                  format: uuid
+              required:
+                - kind
+                - id
+            recordVersion:
+              type: integer
+              minimum: 1
+            excerpt:
+              type: string
+              minLength: 1
+          required:
+            - source
+            - recordVersion
+            - excerpt
+    CreateProposal:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          minimum: 1
+        catalogVersion:
+          type: integer
+          minimum: 1
+        typeLocked:
+          type: boolean
+        reason:
+          type: string
+          minLength: 1
+        after:
+          type: object
+          additionalProperties: false
+          properties:
+            type:
+              $ref: '#/components/schemas/RecordType'
+            title:
+              type: string
+              minLength: 1
+              maxLength: 160
+            body:
+              type: string
+              minLength: 1
+              maxLength: 5000
+            topic:
+              $ref: '#/components/schemas/TopicChoice'
+          required:
+            - type
+            - title
+            - body
+            - topic
+        kind:
+          const: create
+        captureId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - pending
+            - accepted
+            - rejected
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaptureEvidence'
+      required:
+        - id
+        - projectId
+        - createdAt
+        - version
+        - catalogVersion
+        - typeLocked
+        - reason
+        - after
+        - kind
+        - captureId
+        - status
+        - evidence
+    UpdateProposal:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          minimum: 1
+        catalogVersion:
+          type: integer
+          minimum: 1
+        typeLocked:
+          type: boolean
+        reason:
+          type: string
+          minLength: 1
+        after:
+          type: object
+          additionalProperties: false
+          properties:
+            type:
+              $ref: '#/components/schemas/RecordType'
+            title:
+              type: string
+              minLength: 1
+              maxLength: 160
+            body:
+              type: string
+              minLength: 1
+              maxLength: 5000
+            topic:
+              $ref: '#/components/schemas/TopicChoice'
+          required:
+            - type
+            - title
+            - body
+            - topic
+        kind:
+          const: update
+        recordId:
+          type: string
+          format: uuid
+        baseVersion:
+          type: integer
+          minimum: 1
+        before:
+          $ref: '#/components/schemas/OverviewRecord'
+        status:
+          type: string
+          enum:
+            - pending
+            - accepted
+            - rejected
+            - stale
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/Evidence'
+      required:
+        - id
+        - projectId
+        - createdAt
+        - version
+        - catalogVersion
+        - typeLocked
+        - reason
+        - after
+        - kind
+        - recordId
+        - baseVersion
+        - before
+        - status
+        - evidence
+    Proposal:
+      oneOf:
+        - $ref: '#/components/schemas/CreateProposal'
+        - $ref: '#/components/schemas/UpdateProposal'
+    Review:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedCatalogVersion:
+          type: integer
+          minimum: 1
+        items:
+          type: array
+          items:
+            oneOf:
+              - type: object
+                additionalProperties: false
+                properties:
+                  proposalId:
+                    type: string
+                    format: uuid
+                  expectedVersion:
+                    type: integer
+                    minimum: 1
+                  action:
+                    const: reject
+                required:
+                  - proposalId
+                  - expectedVersion
+                  - action
+              - type: object
+                additionalProperties: false
+                properties:
+                  proposalId:
+                    type: string
+                    format: uuid
+                  expectedVersion:
+                    type: integer
+                    minimum: 1
+                  action:
+                    const: accept
+                  fields:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      type:
+                        $ref: '#/components/schemas/RecordType'
+                      title:
+                        type: string
+                        minLength: 1
+                        maxLength: 160
+                      body:
+                        type: string
+                        minLength: 1
+                        maxLength: 5000
+                      topicId:
+                        oneOf:
+                          - type: string
+                            format: uuid
+                          - type: 'null'
+                    required:
+                      - type
+                      - title
+                      - body
+                      - topicId
+                  unlockType:
+                    const: true
+                  confirmDecision:
+                    const: true
+                required:
+                  - proposalId
+                  - expectedVersion
+                  - action
+                  - fields
+          minItems: 1
+          maxItems: 100
+      required:
+        - expectedCatalogVersion
+        - items
+      description: >-
+        Proposal IDs must be distinct. Submit reviewed fields only when accepting. Topic assignment uses an
+        approved ID or null.
+    ReviewResult:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        properties:
+          proposalId:
+            type: string
+            format: uuid
+          status:
+            type: string
+            enum:
+              - accepted
+              - rejected
+          recordId:
+            oneOf:
+              - type: string
+                format: uuid
+              - type: 'null'
+        required:
+          - proposalId
+          - status
+          - recordId
+    Summary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        stale:
+          type: boolean
+        coverage:
+          type: object
+          additionalProperties: false
+          properties:
+            eligible:
+              type: integer
+              minimum: 0
+            considered:
+              type: integer
+              minimum: 0
+          required:
+            - eligible
+            - considered
+        claims:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              text:
+                type: string
+                minLength: 1
+              evidence:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Evidence'
+            required:
+              - text
+              - evidence
+      required:
+        - id
+        - createdAt
+        - stale
+        - coverage
+        - claims
+    SavedSummary:
+      oneOf:
+        - $ref: '#/components/schemas/Summary'
+        - type: 'null'
+    Reevaluation:
+      type: object
+      additionalProperties: false
+      properties:
+        recordId:
+          type: string
+          format: uuid
+        baseVersion:
+          type: integer
+          minimum: 1
+        runId:
+          type: string
+          format: uuid
+        proposalId:
+          oneOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+      required:
+        - recordId
+        - baseVersion
+        - runId
+        - proposalId
+    ApiError:
+      type: object
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          properties:
+            code:
+              type: string
+              enum:
+                - validationError
+                - unauthenticated
+                - forbiddenOrigin
+                - notFound
+                - idempotencyConflict
+                - alreadyAccepted
+                - staleVersion
+                - ineligibleRecord
+                - operationInProgress
+                - topicLimit
+                - topicNameConflict
+                - rateLimited
+                - invalidAiOutput
+                - aiUnavailable
+                - internalError
+            message:
+              type: string
+              minLength: 1
+            field:
+              type: string
+              minLength: 1
+          required:
+            - code
+            - message
+      required:
+        - error

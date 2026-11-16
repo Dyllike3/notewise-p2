@@ -1,0 +1,65 @@
+name: PR checks
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Scan the checked-out source for secrets
+        run: >-
+          docker run --rm -v "$GITHUB_WORKSPACE:/src:ro"
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          dir --redact --no-banner /src
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Verify Overview in desktop and mobile browsers with deterministic boundaries
+        run: npm run test:overview
+      - run: npm run test:review
+      - run: npm run test:summary
+      - run: npm run test:accessibility
+      - name: Start disposable Supabase Auth and PostgreSQL for integration tests
+        run: |
+          npx --yes supabase@3.1.0 start -x studio,storage-api,imgproxy,realtime,postgres-meta,mailpit,edge-runtime,logflare,vector,supavisor > /dev/null
+          status=$(npx --yes supabase@3.1.0 status -o json)
+          key=$(jq -er '.PUBLISHABLE_KEY // .ANON_KEY' <<< "$status")
+          echo "::add-mask::$key"
+          echo "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$key" >> "$GITHUB_ENV"
+      - name: Verify ownership policies in Supabase PostgreSQL
+        run: docker exec -i supabase_db_notewise-auth-e2e psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/database/ownership.sql
+      - name: Verify capture isolation and configure the disposable writer
+        run: |
+          docker exec -i supabase_db_notewise-auth-e2e psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/database/captures.sql
+          docker exec -i supabase_db_notewise-auth-e2e psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/database/review.sql
+          docker exec -i supabase_db_notewise-auth-e2e psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/database/topics.sql
+          docker exec -i supabase_db_notewise-auth-e2e psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/database/runs.sql
+          docker exec -i supabase_db_notewise-auth-e2e psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/database/summary.sql
+          docker exec -i supabase_db_notewise-auth-e2e psql -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/database/reevaluation.sql
+          writer=$(openssl rand -hex 32)
+          echo "::add-mask::$writer"
+          digest=$(printf %s "$writer" | sha256sum | cut -d' ' -f1)
+          docker exec supabase_db_notewise-auth-e2e psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "insert into notewise_private.organization_writer values (true, decode('$digest','hex'))"
+          echo "NOTEWISE_TEST_WRITER=$writer" >> "$GITHUB_ENV"
+      - run: npm run test:e2e
+      - name: Verify organization scope and recovery in desktop and mobile browsers
+        run: npm run test:runs

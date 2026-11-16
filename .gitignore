@@ -77,6 +77,12 @@ web_modules/
 # Next.js build output
 .next
 out
+next-env.d.ts
+.vercel/
+
+# Playwright output
+test-results/
+playwright-report/
 
 # Nuxt.js build / generate output
 .nuxt
@@ -147,3 +153,7 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# Supabase CLI state for the disposable Auth test stack
+supabase/.temp/
+supabase/.branches/
