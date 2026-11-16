@@ -35,6 +35,7 @@ jobs:
       - name: Verify Overview in desktop and mobile browsers with deterministic boundaries
         run: npm run test:overview
       - run: npm run test:review
+      - run: npm run test:summary
       - name: Start disposable Supabase Auth and PostgreSQL for integration tests
         run: |
           npx --yes supabase@3.1.0 start -x studio,storage-api,imgproxy,realtime,postgres-meta,mailpit,edge-runtime,logflare,vector,supavisor > /dev/null

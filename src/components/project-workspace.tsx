@@ -103,6 +103,7 @@ export default function ProjectWorkspace({ projectId }: { projectId: string }) {
           <Link href={`/projects/${projectId}/review`}>Review saved proposals</Link>
           <Link href={`/projects/${projectId}/topics`}>Manage approved Topics</Link>
         </nav>
+        <p className="summary-help"><Link href={`/projects/${projectId}/summary`}>Read Project Summary</Link></p>
       </>}
     </main>
   );
