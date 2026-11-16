@@ -84,3 +84,32 @@ it("preserves a rename draft after conflict and requires review of the new catal
   expect(mocks.rename.mock.calls[1][2]).toEqual({ name: "Design", expectedCatalogVersion: 4, expectedVersion: 2 });
   expect(mocks.rename.mock.calls[1][3]).not.toBe(mocks.rename.mock.calls[0][3]);
 });
+it("accepts 120 Unicode code points for create and rename without a UTF-16 input cap", async () => {
+  const { client, mocks } = fixture();
+  render(<TopicManagement projectId={projectId} userId={userId} client={client} />);
+  const name = "📚".repeat(120);
+  const create = await screen.findByRole<HTMLInputElement>("textbox", { name: "New Topic name", exact: true });
+  expect(create.maxLength === -1 || create.maxLength >= name.length).toBe(true);
+  fireEvent.change(create, { target: { value: name } });
+  fireEvent.click(screen.getByRole("button", { name: "Approve new Topic" }));
+  await screen.findByText("Topic change saved.");
+  expect(mocks.create).toHaveBeenCalledWith(projectId, { name, expectedCatalogVersion: 3 }, expect.any(String));
+  const rename = screen.getByRole<HTMLInputElement>("textbox", { name: "Rename Drafts" });
+  await vi.waitFor(() => expect(rename.closest("fieldset")?.disabled).toBe(false));
+  expect(rename.maxLength === -1 || rename.maxLength >= name.length).toBe(true);
+  fireEvent.change(rename, { target: { value: name } });
+  fireEvent.click(screen.getByRole("button", { name: "Save name for Drafts" }));
+  await vi.waitFor(() => expect(mocks.rename).toHaveBeenCalledWith(projectId, source, { name, expectedCatalogVersion: 3, expectedVersion: 2 }, expect.any(String)));
+});
+it("rejects create and rename beyond 120 Unicode code points before sending", async () => {
+  const { client, mocks } = fixture();
+  render(<TopicManagement projectId={projectId} userId={userId} client={client} />);
+  const name = "📚".repeat(121);
+  fireEvent.change(await screen.findByRole("textbox", { name: "New Topic name", exact: true }), { target: { value: name } });
+  fireEvent.click(screen.getByRole("button", { name: "Approve new Topic" }));
+  await screen.findByText(/1–120 Unicode characters/);
+  expect(mocks.create).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole("textbox", { name: "Rename Drafts" }), { target: { value: name } });
+  fireEvent.click(screen.getByRole("button", { name: "Save name for Drafts" }));
+  expect(mocks.rename).not.toHaveBeenCalled();
+});
