@@ -97,6 +97,7 @@ export default function ProjectWorkspace({ projectId }: { projectId: string }) {
           </section>
           <QuickCapture projectId={projectId} onAdded={() => { setTab("Capture History"); setCaptureRevision(n => n + 1); }} />
         </div>
+        <p className="summary-help"><Link href={`/projects/${projectId}/summary`}>Read Project Summary</Link></p>
       </>}
     </main>
   );

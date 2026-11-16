@@ -10,6 +10,7 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",
     "test:unit": "vitest run",
+    "test:summary": "playwright test --config playwright.summary.config.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {
