@@ -97,6 +97,10 @@ export default function ProjectWorkspace({ projectId }: { projectId: string }) {
           </section>
           <QuickCapture projectId={projectId} onAdded={() => { setTab("Capture History"); setCaptureRevision(n => n + 1); }} />
         </div>
+        <nav className="actions review-toolbar" aria-label="Review and Topics">
+          <Link href={`/projects/${projectId}/review`}>Review saved proposals</Link>
+          <Link href={`/projects/${projectId}/topics`}>Manage approved Topics</Link>
+        </nav>
       </>}
     </main>
   );

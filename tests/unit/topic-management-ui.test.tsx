@@ -56,3 +56,31 @@ it("enforces the visible Topic cap and sends versions for a deliberate rename", 
   expect(mocks.rename).toHaveBeenCalledWith(projectId, source, { name: "Design", expectedCatalogVersion: 3,
     expectedVersion: 2 }, expect.any(String));
 });
+it("replays a lost acknowledgement with the original receipt and frozen rename", async () => {
+  const { client, mocks } = fixture();
+  mocks.rename.mockRejectedValueOnce(new TypeError("lost acknowledgement"));
+  render(<TopicManagement projectId={projectId} userId={userId} client={client} />);
+  const input = await screen.findByRole<HTMLInputElement>("textbox", { name: "Rename Drafts" });
+  fireEvent.change(input, { target: { value: "Design" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save name for Drafts" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Retry unacknowledged Topic change" }));
+  await screen.findByText("Topic change saved.");
+  expect(mocks.rename.mock.calls[1]).toEqual(mocks.rename.mock.calls[0]);
+});
+it("preserves a rename draft after conflict and requires review of the new catalog", async () => {
+  const { client, mocks } = fixture();
+  mocks.rename.mockRejectedValueOnce({ error: { code: "staleVersion", message: "Topics changed." }, status: 409 });
+  mocks.list.mockResolvedValueOnce({ data: catalog }).mockResolvedValue({ data: { ...catalog, version: 4 } });
+  render(<TopicManagement projectId={projectId} userId={userId} client={client} />);
+  fireEvent.change(await screen.findByRole("textbox", { name: "Rename Drafts" }), { target: { value: "Design" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save name for Drafts" }));
+  const acknowledgement = await screen.findByRole("checkbox", { name: "I reviewed the updated Topics" });
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Rename Drafts" }).value).toBe("Design");
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save name for Drafts" }).closest("fieldset")?.disabled).toBe(true);
+  await vi.waitFor(() => expect((acknowledgement as HTMLInputElement).disabled).toBe(false));
+  fireEvent.click(acknowledgement);
+  fireEvent.click(screen.getByRole("button", { name: "Save name for Drafts" }));
+  await screen.findByText("Topic change saved.");
+  expect(mocks.rename.mock.calls[1][2]).toEqual({ name: "Design", expectedCatalogVersion: 4, expectedVersion: 2 });
+  expect(mocks.rename.mock.calls[1][3]).not.toBe(mocks.rename.mock.calls[0][3]);
+});

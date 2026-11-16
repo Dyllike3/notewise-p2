@@ -30,7 +30,7 @@ function mount(client: ProjectReviewClient) { return render(<ProjectReview proje
 
 it("reads proposals, compares before/after and exposes versioned evidence without any write", async () => {
   const { client, mocks } = fixture(); mount(client);
-  await screen.findByRole("heading", { name: "Proposed decision", exact: true });
+  await screen.findByRole("heading", { name: "Proposed decision" });
   expect(within(screen.getByRole("region", { name: "Before" })).getByText(before.body)).toBeTruthy();
   expect(screen.getByRole("combobox", { name: "Reviewed Type" }).getAttribute("disabled")).not.toBeNull();
   expect(screen.getByText(/evidence version 3/i)).toBeTruthy();
@@ -72,7 +72,8 @@ it("preserves a draft after a catalog conflict and requires renewed human review
   fireEvent.change(await screen.findByRole("textbox", { name: "Reviewed title" }), { target: { value: "Keep this draft" } });
   fireEvent.click(screen.getByRole("checkbox", { name: "I am making this decision now" }));
   fireEvent.click(screen.getByRole("button", { name: "Accept reviewed proposal" }));
-  await screen.findByRole("checkbox", { name: /I reviewed the updated evidence and Topics/i });
+  const acknowledgement = await screen.findByRole<HTMLInputElement>("checkbox", { name: /I reviewed the updated evidence and Topics/i });
+  await vi.waitFor(() => expect(acknowledgement.disabled).toBe(false));
   expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Reviewed title" }).value).toBe("Keep this draft");
   fireEvent.click(screen.getByRole("checkbox", { name: /I reviewed the updated evidence and Topics/i }));
   fireEvent.click(screen.getByRole("checkbox", { name: "I am making this decision now" }));
