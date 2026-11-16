@@ -18,7 +18,7 @@ function remember(previous: Run[], current: Run) {
   return previous.some(run => run.id === current.id) ? previous.map(run => run.id === current.id ? current : run) : [current, ...previous];
 }
 
-export function useOrganizationRuns(projectId: string, api: OrganizationClient) {
+export function useOrganizationRuns(projectId: string, api: OrganizationClient, initialRunId?: string) {
   const [sources, setSources] = useState<{ captures: Capture[]; records: RecordItem[] }>({ captures: [], records: [] });
   const [history, setHistory] = useState<Run[]>([]);
   const [view, setView] = useState<View | null>(null);
@@ -71,14 +71,15 @@ export function useOrganizationRuns(projectId: string, api: OrganizationClient) 
         if (!alive.active) return;
         setHistory(runs);
         setSources({ captures, records });
-        if (runs[0]) await loadRun(runs[0].id);
+        if (initialRunId) await loadRun(initialRunId);
+        else if (runs[0]) await loadRun(runs[0].id);
       } catch (cause) {
         if (alive.active) setInitialError(errorMessage(cause, "Unable to load this Project's organization history."));
       } finally { if (alive.active) setInitialLoading(false); }
     }
     void load();
     return () => { alive.active = false; };
-  }, [api, projectId, loadRun]);
+  }, [api, projectId, loadRun, initialRunId]);
 
   useEffect(() => {
     if (!recovery) return;

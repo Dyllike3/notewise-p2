@@ -25,7 +25,9 @@ already received by the server may finish.
 ## Saved progress and retries
 
 Run history, targets and saved proposals reopen through GETs. Reloading does
-not advance generation. Earlier checkpoints and proposals remain available
+not advance generation. The active run is preserved in the `?run=...` URL;
+newer historical single-Capture organizations do not replace it on reload.
+Earlier checkpoints and proposals remain available
 when a later target fails. A finished zero-target/zero-proposal outcome is a
 successful saved result, not an invitation to generate automatically.
 

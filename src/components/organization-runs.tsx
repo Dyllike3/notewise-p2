@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { runClient } from "../api/run-client";
 import { createProjectWorkspaceClient } from "../api/project-workspace-client";
 import type { EntityRef, Scope } from "../types/api";
@@ -9,8 +9,10 @@ import { useOrganizationRuns, type OrganizationClient } from "./organization-run
 
 export type { OrganizationClient } from "./organization-runs-state";
 
-function OrganizationView({ projectId, api, reload }: { projectId: string; api: OrganizationClient; reload: () => void }) {
-  const state = useOrganizationRuns(projectId, api);
+function OrganizationView({ projectId, api, reload, initialRunId }: {
+  projectId: string; api: OrganizationClient; reload: () => void; initialRunId?: string;
+}) {
+  const state = useOrganizationRuns(projectId, api, initialRunId);
   const [mode, setMode] = useState<Scope["mode"]>("new");
   const [selected, setSelected] = useState<EntityRef[]>([]);
   const [includeContext, setIncludeContext] = useState(true);
@@ -19,6 +21,15 @@ function OrganizationView({ projectId, api, reload }: { projectId: string; api: 
   const locked = state.writing || state.reading || !!state.pending || !!state.recovery;
   const actionLocked = state.writing || state.reading || !!state.recovery;
   const run = state.view?.run;
+  const currentRunId = run?.id;
+
+  useEffect(() => {
+    if (!currentRunId) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("run") === currentRunId) return;
+    url.searchParams.set("run", currentRunId);
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, [currentRunId]);
 
   function select(ref: EntityRef, checked: boolean) {
     setSelected(previous => checked ? previous.some(item => item.kind === ref.kind && item.id === ref.id) ? previous : [...previous, ref] :
@@ -144,8 +155,11 @@ function OrganizationView({ projectId, api, reload }: { projectId: string; api: 
   </main>;
 }
 
-export function OrganizationRuns({ projectId, userId, client }: { projectId: string; userId: string; client?: OrganizationClient; initialRunId?: string }) {
+export function OrganizationRuns({ projectId, userId, client, initialRunId }: {
+  projectId: string; userId: string; client?: OrganizationClient; initialRunId?: string;
+}) {
   const api = useMemo(() => client ?? { runs: runClient, sources: createProjectWorkspaceClient(userId) }, [client, userId]);
   const [revision, setRevision] = useState(0);
-  return <OrganizationView key={`${userId}:${projectId}:${revision}`} projectId={projectId} api={api} reload={() => setRevision(n => n + 1)} />;
+  return <OrganizationView key={`${userId}:${projectId}:${initialRunId ?? ""}:${revision}`} projectId={projectId} api={api}
+    initialRunId={initialRunId} reload={() => setRevision(n => n + 1)} />;
 }

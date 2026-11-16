@@ -105,6 +105,13 @@ const server = createServer(async (request, response) => {
       evidence: [{ source: target.ref, recordVersion: null, excerpt: item.sourceExcerpt }] });
     run.data.completedTargets++; run.data.pendingProposals = run.proposals.length;
     run.data.generation = run.data.completedTargets === run.data.totalTargets ? "finished" : "running";
+    // Real publication also mirrors a newer historical single-Capture run.
+    // Preserve that ordering so reload must use its linked run, not index zero.
+    if (target.ref.kind === "capture" && !state.runs.has(target.ref.id)) state.runs.set(target.ref.id, {
+      data: { ...wire(run), id: target.ref.id, mode: "selected", createdAt: new Date().toISOString(),
+        generation: "finished", totalTargets: 1, completedTargets: 1, pendingProposals: input.p_items.length },
+      targets: [structuredClone(target)], proposals: run.proposals.filter(item => item.captureId === target.ref.id), receipts: new Map(),
+    });
     run.receipts.set(run.key, wire(run)); return send(wire(run));
   }
   return send({ code: "unexpectedFixtureRequest", message: "Unsupported fixture operation." }, 500);
