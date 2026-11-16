@@ -144,7 +144,7 @@ function OrganizationView({ projectId, api, reload }: { projectId: string; api: 
   </main>;
 }
 
-export function OrganizationRuns({ projectId, userId, client }: { projectId: string; userId: string; client?: OrganizationClient }) {
+export function OrganizationRuns({ projectId, userId, client }: { projectId: string; userId: string; client?: OrganizationClient; initialRunId?: string }) {
   const api = useMemo(() => client ?? { runs: runClient, sources: createProjectWorkspaceClient(userId) }, [client, userId]);
   const [revision, setRevision] = useState(0);
   return <OrganizationView key={`${userId}:${projectId}:${revision}`} projectId={projectId} api={api} reload={() => setRevision(n => n + 1)} />;

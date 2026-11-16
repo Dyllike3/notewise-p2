@@ -187,3 +187,14 @@ it("suppresses duplicate dispatches while a start is in flight", async () => {
   await act(async () => pending.resolve({ data: queued }));
   await screen.findByRole("progressbar");
 });
+
+it("restores the linked run rather than a newer historical single-Capture organization", async () => {
+  const historical: Run = { ...queued, id: crypto.randomUUID(), generation: "finished", totalTargets: 1, completedTargets: 1 };
+  const { client, runs } = fixture([historical, failed]);
+  runs.get.mockImplementation(async (_project, id) => ({ data: id === failed.id ? failed : historical }));
+  render(<OrganizationRuns projectId={projectId} userId={userId} client={client} initialRunId={failed.id} />);
+  await screen.findByText("Saved proposal");
+  expect(runs.get).toHaveBeenCalledWith(projectId, failed.id);
+  expect(screen.getByRole("button", { name: "Resume" })).toBeTruthy();
+  expect(runs.advance).not.toHaveBeenCalled();
+});
