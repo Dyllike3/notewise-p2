@@ -42,4 +42,4 @@ createServer(async (req, res) => {
       choices: [{ message: { content: JSON.stringify({ suggestions }) } }],
     }));
   } catch { res.writeHead(400).end(); }
-}).listen(3188, "127.0.0.1");
+}).listen(3288, "127.0.0.1");

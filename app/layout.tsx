@@ -20,7 +20,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </span>
           </div>
         </header>
-        {process.env.NOTEWISE_DEMO_FIXTURE === "1" && process.env.AI_BASE_URL === "http://127.0.0.1:3188/v1" && (
+        {process.env.NOTEWISE_DEMO_FIXTURE === "1" && process.env.AI_BASE_URL === "http://127.0.0.1:3288/v1" && (
           <p className="workspace-width py-2"><strong>Local rehearsal</strong> · Deterministic AI fixture. Auth and database requests use local services.</p>
         )}
         <div id="main-content" tabIndex={-1}>{children}</div>

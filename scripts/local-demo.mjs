@@ -12,8 +12,8 @@ import {setTimeout as delay} from "node:timers/promises";
 const nativeDir=process.env.NOTEWISE_NATIVE_DIR;
 const pgRuntime=process.env.NOTEWISE_PG_RUNTIME;
 if (!nativeDir || !pgRuntime) throw new Error("Set NOTEWISE_NATIVE_DIR and NOTEWISE_PG_RUNTIME as described in docs/INTEGRATED-DEMO-RUNBOOK.md.");
-const root=process.cwd(), origin="http://127.0.0.1:3100", gateway="http://127.0.0.1:59550";
-const authPort=59551, restPort=59552, dbPort=59549;
+const root=process.cwd(), origin="http://127.0.0.1:3200", gateway="http://127.0.0.1:59650";
+const authPort=59651, restPort=59652, dbPort=59649;
 const password=randomUUID(), jwt=randomBytes(40).toString("hex"), writer=randomUUID();
 const children=[];
 let stopping=false;
@@ -66,7 +66,7 @@ async function free(port) {
 }
 
 try {
-  for(const port of [dbPort,59550,authPort,restPort,3100,3188]) await free(port);
+  for(const port of [dbPort,59650,authPort,restPort,3200,3288]) await free(port);
   await pg.initialise();await pg.start();started=true;
   db=pg.getPgClient();await db.connect();
   // Passwords here are process-generated UUIDs. Roles exist only in this new cluster.
@@ -97,9 +97,9 @@ try {
     PGRST_DB_URI:uri("authenticator"),PGRST_DB_SCHEMAS:"public",PGRST_DB_ANON_ROLE:"anon",
     PGRST_JWT_SECRET:jwt,PGRST_SERVER_HOST:"127.0.0.1",PGRST_SERVER_PORT:String(restPort)},nativeDir);
   await ready(rest,"http://127.0.0.1:"+restPort+"/","PostgREST");
-  proxy=gatewayServer();proxy.listen(59550,"127.0.0.1");await once(proxy,"listening");
+  proxy=gatewayServer();proxy.listen(59650,"127.0.0.1");await once(proxy,"listening");
   const env={NEXT_PUBLIC_SUPABASE_URL:gateway,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:anon,NOTEWISE_TEST_WRITER:writer,
-    AI_BASE_URL:"http://127.0.0.1:3188/v1",AI_API_KEY:"loopback-fixture",AI_MODEL:"fixture",AI_WRITE_SECRET:writer,
+    AI_BASE_URL:"http://127.0.0.1:3288/v1",AI_API_KEY:"loopback-fixture",AI_MODEL:"fixture",AI_WRITE_SECRET:writer,
     NOTEWISE_DEMO_FIXTURE:"1"};
   if(test) {
     const runner=launch(process.execPath,[path.join(path.dirname(process.execPath),"node_modules/npm/bin/npm-cli.js"),"run","test:e2e","--",...process.argv.slice(3),"--workers=2"],env,root,true);
@@ -107,8 +107,8 @@ try {
     process.exitCode=code??1;
   } else {
     const fixture=launch(process.execPath,["tests/fixtures/ai-server.mjs"],env,root);
-    await ready(fixture,"http://127.0.0.1:3188/health","Local AI fixture");
-    const app=launch(process.execPath,["node_modules/next/dist/bin/next","start","--hostname","127.0.0.1","--port","3100"],env,root);
+    await ready(fixture,"http://127.0.0.1:3288/health","Local AI fixture");
+    const app=launch(process.execPath,["node_modules/next/dist/bin/next","start","--hostname","127.0.0.1","--port","3200"],env,root);
     await ready(app,origin+"/login","Production build");
     console.log("Open "+origin+"/login and create a disposable account. AI responses are fixtures. Press Enter to stop and discard this rehearsal.");
     process.stdin.resume();process.stdin.once("data",endSession);await stopped;process.stdin.pause();
