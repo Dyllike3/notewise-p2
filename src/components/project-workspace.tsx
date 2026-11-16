@@ -82,6 +82,7 @@ export default function ProjectWorkspace({ projectId }: { projectId: string }) {
       {projects.state === "ready" && !project && <p role="alert">Project not found.</p>}
       {project && <>
         {project.description && <p className="description">{project.description}</p>}
+        <Link className="back-link overview-entry" href={`/projects/${projectId}/overview`}>Project Overview →</Link>
         <div className="workspace-grid">
           <section className="surface collection">
             <div role="tablist" aria-label="Project contents" ref={tabList} className="tabs">
