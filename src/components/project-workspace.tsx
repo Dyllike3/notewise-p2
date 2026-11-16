@@ -77,6 +77,7 @@ export default function ProjectWorkspace({ projectId }: { projectId: string }) {
     <main className="workspace-width page">
       <Link className="back-link" href="/projects">← All projects</Link>
       <h1>{project?.name ?? "Project workspace"}</h1>
+      {project && <Link className="back-link runs-entry" href={`/projects/${projectId}/organize`}>Organize Project →</Link>}
       {projects.state === "loading" && <p role="status">Loading project…</p>}
       {projects.state === "error" && <><p role="alert">{projects.message}</p><button onClick={() => setRevision(n => n + 1)}>Retry</button></>}
       {projects.state === "ready" && !project && <p role="alert">Project not found.</p>}

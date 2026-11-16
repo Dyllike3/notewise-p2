@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, expect, it, vi } from "vitest";
 import { OrganizationRuns, type OrganizationClient } from "../../src/components/organization-runs";
 import type { Capture, Proposal, RecordItem, Run, Target } from "../../src/types/api";
+import { HttpRequestError } from "../../src/api/project-workspace-client";
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 const projectId = crypto.randomUUID(), userId = crypto.randomUUID();
@@ -99,6 +100,9 @@ it("replays the identical start body and key after an unknown acknowledgement", 
 it("advances only on explicit Resume and replays the same version/key after a lost response", async () => {
   const { client, runs } = fixture([failed]);
   runs.advance.mockRejectedValueOnce(new TypeError("connection lost"));
+  runs.get.mockResolvedValueOnce({ data: failed }).mockResolvedValue({ data: {
+    ...failed, generation: "finished", lastError: null, completedTargets: 2, version: 7,
+  } });
   mount(client);
   fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
   const retry = await screen.findByRole("button", { name: "Retry unacknowledged step" });
@@ -132,4 +136,54 @@ it("clears private run state immediately when the authenticated identity changes
   expect(screen.queryByText("Saved proposal")).toBeNull();
   await act(async () => pending.resolve({ data: [], nextCursor: null }));
   await screen.findByText("No saved runs yet.");
+});
+
+it("waits for Retry-After, reads progress, and never automatically repeats a paid checkpoint", async () => {
+  const { client, runs } = fixture([queued]);
+  runs.advance.mockRejectedValueOnce(new HttpRequestError({ error: { code: "operationInProgress", message: "A checkpoint is in progress." } }, 409, 2000));
+  mount(client);
+  const process = await screen.findByRole("button", { name: "Process next target" });
+  vi.useFakeTimers();
+  await act(async () => fireEvent.click(process));
+  const retry = screen.getByRole<HTMLButtonElement>("button", { name: "Retry unacknowledged step" });
+  expect(retry.disabled).toBe(true);
+  const reads = runs.get.mock.calls.length;
+  await act(async () => vi.advanceTimersByTimeAsync(1999));
+  expect(runs.get).toHaveBeenCalledTimes(reads);
+  await act(async () => vi.advanceTimersByTimeAsync(1));
+  expect(runs.get).toHaveBeenCalledTimes(reads + 1);
+  expect(runs.advance).toHaveBeenCalledTimes(1);
+  expect(retry.disabled).toBe(false);
+});
+
+it("retains the first checkpoint after the second fails, then uses fresh state for an explicit Resume", async () => {
+  const running: Run = { ...queued, generation: "running", version: 3, completedTargets: 1, pendingProposals: 1 };
+  const { client, runs } = fixture([running]);
+  runs.proposals.mockResolvedValue({ data: [proposal], nextCursor: null });
+  runs.get.mockResolvedValueOnce({ data: running }).mockResolvedValueOnce({ data: failed }).mockResolvedValue({ data: {
+    ...failed, generation: "finished", lastError: null, version: 7, completedTargets: 2,
+  } });
+  runs.advance.mockRejectedValueOnce(new HttpRequestError({ error: { code: "aiUnavailable", message: "Provider unavailable." } }, 503, null));
+  mount(client);
+  fireEvent.click(await screen.findByRole("button", { name: "Process next target" }));
+  await screen.findByRole("button", { name: "Resume" });
+  expect(screen.getByText("Saved proposal")).toBeTruthy();
+  expect(screen.getByRole("progressbar").getAttribute("value")).toBe("1");
+  expect(runs.advance).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+  await screen.findByText("Generation finished.");
+  expect(runs.advance.mock.calls[1][2]).toBe(failed.version);
+  expect(runs.advance.mock.calls[1][3]).not.toBe(runs.advance.mock.calls[0][3]);
+});
+
+it("suppresses duplicate dispatches while a start is in flight", async () => {
+  const { client, runs } = fixture();
+  const pending = Promise.withResolvers<{ data: Run }>();
+  runs.start.mockReturnValueOnce(pending.promise);
+  mount(client);
+  const start = await screen.findByRole("button", { name: "Organize New" });
+  fireEvent.click(start); fireEvent.click(start);
+  expect(runs.start).toHaveBeenCalledTimes(1);
+  await act(async () => pending.resolve({ data: queued }));
+  await screen.findByRole("progressbar");
 });
