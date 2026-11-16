@@ -198,3 +198,13 @@ it("restores the linked run rather than a newer historical single-Capture organi
   expect(screen.getByRole("button", { name: "Resume" })).toBeTruthy();
   expect(runs.advance).not.toHaveBeenCalled();
 });
+
+it("links the visible run to its persistent review without a write", async () => {
+  const {client, runs} = fixture([failed]);
+  mount(client);
+  await screen.findByText("Saved proposal");
+  expect(screen.getByRole("link", { name: "Review this run" }).getAttribute("href")).toBe(
+    `/projects/${projectId}/review?run=${failed.id}`,
+  );
+  expect(runs.advance).not.toHaveBeenCalled();
+});
