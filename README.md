@@ -110,3 +110,5 @@ See [the organization UI guide](docs/ORGANIZATION-RUNS-UI.md) for New/Selected/A
 Persistent Review and approved Topic management: [workflow, recovery and test boundaries](docs/REVIEW-TOPICS-UI.md). The Project workspace links to both pages. Run the isolated desktop/mobile UI checks with `npm run test:review`; the normal `npm run test:e2e` suite also exercises the real disposable Supabase flows.
 
 Project Summary: [saved results, citations, coverage and safe refresh](docs/SUMMARY-UI.md). Open it from the Project workspace. The in-app [workspace guide](/help/workspace) explains the user flow. Run isolated desktop/mobile checks with `npm run test:summary`.
+
+Keyboard/mobile validation: [accessibility changes, browser test boundaries and integration checklist](docs/ACCESSIBILITY-VALIDATION.md). Run isolated desktop/mobile keyboard journeys with `npm run test:accessibility`.

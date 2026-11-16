@@ -14,7 +14,8 @@
     "test:e2e": "playwright test",
     "test:overview": "playwright test --config playwright.overview.config.ts",
     "test:review": "playwright test --config playwright.review.config.ts",
-    "test:summary": "playwright test --config playwright.summary.config.ts"
+    "test:summary": "playwright test --config playwright.summary.config.ts",
+    "test:accessibility": "playwright test --config playwright.accessibility.config.ts"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
