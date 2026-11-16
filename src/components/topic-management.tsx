@@ -19,6 +19,7 @@ function TopicContents({ projectId, client, data, ready, refresh }: { projectId:
   const [confirmed, setConfirmed] = useState(false);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [readError, setReadError] = useState("");
+  const [validation, setValidation] = useState("");
   const [more, setMore] = useState<{ origin: Data; labels: LegacyLabel[]; cursor: string | null } | null>(null);
   const [moreBusy, setMoreBusy] = useState(false);
   const previewSequence = useRef(0); const paging = useRef(false);
@@ -34,6 +35,13 @@ function TopicContents({ projectId, client, data, ready, refresh }: { projectId:
   const labels = more?.origin === data ? more.labels : data.labels;
   const cursor = more?.origin === data ? more.cursor : data.cursor;
   const freshPreview = preview && preview.sourceId === source && preview.destinationId === destination && preview.expectedCatalogVersion === catalog.version && !mutation.conflict;
+  function topicName(value: string) {
+    const trimmed = value.trim();
+    if (!trimmed || [...trimmed].length > 120 || !trimmed.isWellFormed() || trimmed.includes("\0")) {
+      setValidation("Enter a Topic name with 1–120 Unicode characters."); return null;
+    }
+    setValidation(""); return trimmed;
+  }
   function changePair(which: "source" | "destination", value: string) {
     previewSequence.current++; setPreview(null); setConfirmed(false); setPreviewBusy(false);
     if (which === "source") setSource(value); else setDestination(value);
@@ -59,6 +67,7 @@ function TopicContents({ projectId, client, data, ready, refresh }: { projectId:
     <p>{catalog.topics.length} of {catalog.maxActive} Topic slots</p>
     {mutation.result && <p role="status">Topic change saved.</p>}
     {mutation.error && <p role="alert">{mutation.error}</p>}
+    {validation && <p role="alert">{validation}</p>}
     {mutation.conflict && <label className="review-check"><input type="checkbox" checked={false} disabled={!ready} onChange={() => {
       setPreview(null); setConfirmed(false); mutation.confirmChanges();
     }} />I reviewed the updated Topics</label>}
@@ -67,12 +76,16 @@ function TopicContents({ projectId, client, data, ready, refresh }: { projectId:
     {mutation.busy && <p role="status">Saving Topic change…</p>}
     <section className="surface inset"><h2>Approved Topics</h2><p className="muted">Renaming changes the label; merging preserves Records and moves their Topic assignment.</p>
       <fieldset disabled={locked} className="form-stack"><legend>Create or rename</legend>
-        <label>New Topic name<input maxLength={80} value={name} onChange={event => setName(event.target.value)} /></label>
-        <button disabled={!name.trim() || catalog.topics.length >= catalog.maxActive} onClick={() => mutation.submit({ kind: "create", body: { name: name.trim(), expectedCatalogVersion: catalog.version } })}>Approve new Topic</button>
+        <label>New Topic name<input value={name} onChange={event => { setValidation(""); setName(event.target.value); }} /></label>
+        <button disabled={!name.trim() || catalog.topics.length >= catalog.maxActive} onClick={() => {
+          const approved = topicName(name); if (approved !== null) mutation.submit({ kind: "create", body: { name: approved, expectedCatalogVersion: catalog.version } });
+        }}>Approve new Topic</button>
         {catalog.topics.map(topic => <div key={topic.id} className="form-stack">
-          <label>Rename {topic.name}<input maxLength={80} value={names[topic.id] ?? topic.name} onChange={event => setNames({ ...names, [topic.id]: event.target.value })} /></label>
-          <button disabled={!(names[topic.id] ?? topic.name).trim()} onClick={() => mutation.submit({ kind: "rename", id: topic.id,
-            body: { name: (names[topic.id] ?? topic.name).trim(), expectedCatalogVersion: catalog.version, expectedVersion: topic.version } })}>Save name for {topic.name}</button>
+          <label>Rename {topic.name}<input value={names[topic.id] ?? topic.name} onChange={event => { setValidation(""); setNames({ ...names, [topic.id]: event.target.value }); }} /></label>
+          <button disabled={!(names[topic.id] ?? topic.name).trim()} onClick={() => {
+            const approved = topicName(names[topic.id] ?? topic.name); if (approved !== null) mutation.submit({ kind: "rename", id: topic.id,
+              body: { name: approved, expectedCatalogVersion: catalog.version, expectedVersion: topic.version } });
+          }}>Save name for {topic.name}</button>
         </div>)}
       </fieldset>
     </section>

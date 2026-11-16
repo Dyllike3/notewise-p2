@@ -100,3 +100,4 @@ dialog::backdrop { background: #182b2480; }
 .review-card legend, .topic-management legend { margin-bottom: .75rem; font-weight: 600; }
 .topic-management { margin-block: 1.5rem; }
 .topic-management input, .topic-management select, .review-card input, .review-card select, .review-card textarea { max-width: 100%; }
+.topic-management { overflow-wrap: anywhere; }

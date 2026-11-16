@@ -88,7 +88,7 @@ it("accepts 120 Unicode code points for create and rename without a UTF-16 input
   const { client, mocks } = fixture();
   render(<TopicManagement projectId={projectId} userId={userId} client={client} />);
   const name = "📚".repeat(120);
-  const create = await screen.findByRole<HTMLInputElement>("textbox", { name: "New Topic name", exact: true });
+  const create = await screen.findByRole<HTMLInputElement>("textbox", { name: "New Topic name" });
   expect(create.maxLength === -1 || create.maxLength >= name.length).toBe(true);
   fireEvent.change(create, { target: { value: name } });
   fireEvent.click(screen.getByRole("button", { name: "Approve new Topic" }));
@@ -105,7 +105,7 @@ it("rejects create and rename beyond 120 Unicode code points before sending", as
   const { client, mocks } = fixture();
   render(<TopicManagement projectId={projectId} userId={userId} client={client} />);
   const name = "📚".repeat(121);
-  fireEvent.change(await screen.findByRole("textbox", { name: "New Topic name", exact: true }), { target: { value: name } });
+  fireEvent.change(await screen.findByRole("textbox", { name: "New Topic name" }), { target: { value: name } });
   fireEvent.click(screen.getByRole("button", { name: "Approve new Topic" }));
   await screen.findByText(/1–120 Unicode characters/);
   expect(mocks.create).not.toHaveBeenCalled();

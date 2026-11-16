@@ -56,3 +56,25 @@ test("previews a Topic merge without writing and requires confirmation", async (
   await expect(page.getByText("1 of 4 Topic slots")).toBeVisible();
   expect(writes).toEqual([{ destinationId, expectedCatalogVersion: 1, previewToken: "preview-token", confirm: true }]);
 });
+test("creates and renames 120-code-point Topics without truncation and rejects 121", async ({ page }) => {
+  const session = await (await page.request.get("http://127.0.0.1:3193/session")).json();
+  await page.context().addCookies([{ ...session, url: "http://127.0.0.1:3192", httpOnly: true, sameSite: "Lax" }]);
+  const writes: { name: string }[] = [];
+  await page.route("**/api/v2/projects/**", async route => {
+    if (route.request().method() !== "GET") writes.push(route.request().postDataJSON());
+    await route.fulfill({ json: new URL(route.request().url()).pathname.endsWith("/legacy-topic-labels") ? { data: [], nextCursor: null } :
+      { data: { version: 1, maxActive: 4, topics: [{ id: topicId, projectId, name: "Drafts", version: 1 }] } } });
+  });
+  await page.goto(`/projects/${projectId}/topics`);
+  const name = "📚".repeat(120), input = page.getByRole("textbox", { name: "New Topic name", exact: true });
+  await input.fill(name); await expect(input).toHaveValue(name);
+  await page.getByRole("button", { name: "Approve new Topic" }).click();
+  await expect(page.getByRole("textbox", { name: "Rename Drafts" })).toBeEnabled();
+  await page.getByRole("textbox", { name: "Rename Drafts" }).fill(name);
+  await page.getByRole("button", { name: "Save name for Drafts" }).click();
+  await expect(input).toBeEnabled();
+  await input.fill(name + "📚"); await page.getByRole("button", { name: "Approve new Topic" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "1–120 Unicode characters" })).toBeVisible();
+  expect(writes.map(write => write.name)).toEqual([name, name]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+});
