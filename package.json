@@ -12,7 +12,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
-    "test:overview": "playwright test --config playwright.overview.config.ts"
+    "test:overview": "playwright test --config playwright.overview.config.ts",
+    "test:review": "playwright test --config playwright.review.config.ts"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
