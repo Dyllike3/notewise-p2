@@ -100,3 +100,5 @@ npx --yes supabase@3.1.0 stop --no-backup
 ```
 
 The final command discards the disposable test data. Playwright runs the production app on port 3100 in desktop and mobile Chromium viewports. On Linux, use `npx playwright install --with-deps chromium`. PR CI starts its own local Auth, PostgreSQL and PostgREST services, scans source for secrets and runs the checks above.
+
+Project Summary: [saved results, citations, coverage and safe refresh](docs/SUMMARY-UI.md). Open it from the Project workspace. The in-app [workspace guide](/help/workspace) explains the user flow. Run isolated desktop/mobile checks with `npm run test:summary`.

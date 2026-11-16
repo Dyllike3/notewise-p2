@@ -86,3 +86,13 @@ dialog::backdrop { background: #182b2480; }
   .workspace-width { width: min(100% - 2rem, 38rem); }
   .empty { min-height: 9rem; }
 }
+
+/* Saved Summary and evidence */
+.summary-toolbar { margin-block: 1.25rem; }
+.summary-result { margin-block: 1.5rem; overflow-wrap: anywhere; }
+.summary-claims, .summary-evidence { display: grid; gap: 1rem; padding-left: 1.25rem; }
+.summary-claim { margin-top: 1.25rem; }
+.summary-evidence { margin-top: .75rem; }
+.summary-evidence blockquote { margin-top: .5rem; padding-left: 1rem; border-left: 3px solid #cfd5ca; }
+.summary-page a:not(.back-link), .summary-help a { text-decoration: underline; text-underline-offset: .2em; }
+.summary-help { margin-block: 1.5rem; }
