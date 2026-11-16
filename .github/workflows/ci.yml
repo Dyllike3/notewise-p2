@@ -58,3 +58,5 @@ jobs:
           docker exec supabase_db_notewise-auth-e2e psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "insert into notewise_private.organization_writer values (true, decode('$digest','hex'))"
           echo "NOTEWISE_TEST_WRITER=$writer" >> "$GITHUB_ENV"
       - run: npm run test:e2e
+      - name: Verify organization scope and recovery in desktop and mobile browsers
+        run: npm run test:runs

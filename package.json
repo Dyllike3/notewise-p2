@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:runs": "playwright test --config playwright.runs.config.ts",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
