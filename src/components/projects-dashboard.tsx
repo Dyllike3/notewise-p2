@@ -71,7 +71,15 @@ function ProjectCard({ project, refresh, onDeleted }: { project: Project; refres
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-      <dialog ref={dialog} role="alertdialog" onCancel={event => { if (busy) event.preventDefault(); }} aria-labelledby={`delete-${project.id}`} aria-describedby={`consequence-${project.id}`}>
+      <dialog ref={dialog} role="alertdialog" onCancel={event => { if (busy) event.preventDefault(); }}
+        onKeyDown={event => {
+          if (event.key !== "Tab") return;
+          const controls = event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)");
+          const first = controls[0], last = controls[controls.length - 1];
+          if (!first) { event.preventDefault(); return; }
+          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        }} aria-labelledby={`delete-${project.id}`} aria-describedby={`consequence-${project.id}`}>
         <h2 id={`delete-${project.id}`}>Delete {project.name}?</h2>
         <p id={`consequence-${project.id}`}>This removes the project and all its captures and records.</p>
         <div className="actions">

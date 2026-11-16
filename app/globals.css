@@ -86,3 +86,13 @@ dialog::backdrop { background: #182b2480; }
   .workspace-width { width: min(100% - 2rem, 38rem); }
   .empty { min-height: 9rem; }
 }
+
+/* Keyboard and small-screen access */
+.skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 100; transform: translateY(-200%); padding: .75rem 1rem; background: #fffefa; color: #20352c; border: 2px solid #204f3b; border-radius: .35rem; }
+.skip-link:focus { transform: translateY(0); }
+:focus-visible { outline: 3px solid #206b4d; outline-offset: 3px; }
+#main-content:focus { outline: none; }
+.page button, .page select, .page input:not([type=radio]):not([type=checkbox]) { min-height: 44px; }
+.page [aria-invalid=true] { border-color: #913d2e; }
+dialog { max-width: min(32rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; } }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { useWorkspaceClient } from "./workspace-context";
 import type { CreateCaptureRequest, HintMode, RecordType } from "../types/api";
 import { errorMessage } from "./workspace-data";
@@ -12,6 +12,10 @@ export default function QuickCapture({ projectId, onAdded }: { projectId: string
   const [mode, setMode] = useState<HintMode>("auto");
   const [type, setType] = useState<RecordType | "">("");
   const [error, setError] = useState("");
+  const [errorField, setErrorField] = useState<"text" | "type" | null>(null);
+  const errorId = useId();
+  const textInput = useRef<HTMLTextAreaElement>(null);
+  const typeInput = useRef<HTMLSelectElement>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
@@ -21,6 +25,7 @@ export default function QuickCapture({ projectId, onAdded }: { projectId: string
 
   function edited() {
     setError("");
+    setErrorField(null);
     setMessage("");
   }
 
@@ -30,6 +35,7 @@ export default function QuickCapture({ projectId, onAdded }: { projectId: string
     setMessage("");
     if (!rawText.trim() || [...rawText].length > 5000) {
       setError("Enter capture text between 1 and 5,000 characters.");
+      setErrorField("text"); textInput.current?.focus();
       return;
     }
     let body: CreateCaptureRequest["body"];
@@ -37,12 +43,14 @@ export default function QuickCapture({ projectId, onAdded }: { projectId: string
     else if (type) body = { rawText, hintMode: mode, typeHint: type };
     else {
       setError("Choose a record type for this hint.");
+      setErrorField("type"); typeInput.current?.focus();
       return;
     }
 
     submitting.current = true;
     setBusy(true);
     setError("");
+    setErrorField(null);
     try {
       const request = sameSubmission ? pending : { path: { projectId }, headers: { "Idempotency-Key": crypto.randomUUID() }, body };
       setPending(request);
@@ -62,21 +70,21 @@ export default function QuickCapture({ projectId, onAdded }: { projectId: string
   return (
     <section className="surface inset capture-panel" aria-labelledby="quick-capture">
       <h2 className="section-title" id="quick-capture">Quick Capture</h2>
-      <form className="form-stack" onSubmit={submit}>
-        <label>Capture text<textarea rows={5} disabled={busy} value={rawText} onChange={e => { edited(); setRawText(e.target.value); }} placeholder="Write a note, idea or reference…" /></label>
+      <form className="form-stack" onSubmit={submit} aria-busy={busy}>
+        <label>Capture text<textarea ref={textInput} rows={5} disabled={busy} aria-invalid={errorField === "text" || undefined} aria-describedby={errorField === "text" ? errorId : undefined} value={rawText} onChange={e => { edited(); setRawText(e.target.value); }} placeholder="Write a note, idea or reference…" /></label>
         <fieldset disabled={busy}>
           <legend>Type hint</legend>
           {(Object.keys(hintLabels) as HintMode[]).map(value => (
             <label className="radio-row" key={value}><input type="radio" name="hint" checked={mode === value} onChange={() => { edited(); setMode(value); }} />{hintLabels[value]}</label>
           ))}
         </fieldset>
-        {mode !== "auto" && <label>Record type<select disabled={busy} value={type} onChange={e => { edited(); setType(e.target.value as RecordType | ""); }}>
+        {mode !== "auto" && <label>Record type<select ref={typeInput} disabled={busy} aria-invalid={errorField === "type" || undefined} aria-describedby={errorField === "type" ? errorId : undefined} value={type} onChange={e => { edited(); setType(e.target.value as RecordType | ""); }}>
           <option value="">Choose a type</option>
           {Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>}
-        {error && <p role="alert">{error}</p>}
+        {error && <p id={errorId} role="alert">{error}</p>}
         <button className="primary" disabled={busy}>{busy ? "Adding…" : sameSubmission ? "Retry capture" : "Add capture"}</button>
-        {message && <p role="status">{message}</p>}
+        {message && <p role="status" aria-atomic="true">{message}</p>}
       </form>
     </section>
   );
