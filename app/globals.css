@@ -86,3 +86,18 @@ dialog::backdrop { background: #182b2480; }
   .workspace-width { width: min(100% - 2rem, 38rem); }
   .empty { min-height: 9rem; }
 }
+
+/* Review and controlled Topic management */
+.review-toolbar { margin-block: 1.5rem; flex-wrap: wrap; gap: 1rem; }
+.review-run-picker { display: grid; gap: .5rem; margin-block: 1rem; }
+.review-card { min-width: 0; overflow-wrap: anywhere; }
+.review-before, .review-evidence { border-left: 3px solid var(--border, #d5d9e0); padding-left: 1rem; margin-block: 1rem; }
+.review-evidence blockquote { margin-inline: 0; }
+.review-check { display: flex; align-items: flex-start; gap: .6rem; }
+.page .review-check input[type=checkbox] { flex: 0 0 auto; width: 1rem; height: 1rem; padding: 0; margin-top: .25rem; }
+.review-unresolved { margin-top: 2rem; }
+.review-card fieldset, .topic-management fieldset { min-width: 0; border: 0; padding: 0; }
+.review-card legend, .topic-management legend { margin-bottom: .75rem; font-weight: 600; }
+.topic-management { margin-block: 1.5rem; }
+.topic-management input, .topic-management select, .review-card input, .review-card select, .review-card textarea { max-width: 100%; }
+.topic-management { overflow-wrap: anywhere; }
