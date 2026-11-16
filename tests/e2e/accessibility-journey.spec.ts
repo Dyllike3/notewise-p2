@@ -19,5 +19,5 @@ test("switching accounts removes the previous owner's Project and Capture",async
  await page.goto(`/projects/${id}`);await page.getByRole("tab",{name:"Capture History"}).click();await expect(page.getByText("Private account A wording",{exact:true})).toBeVisible();
  await page.getByRole("button",{name:"Sign out",exact:true}).click();await expect(page).toHaveURL(/\/login$/);
  await signIn(page,other);await expect(page.getByText("Private account A",{exact:true})).toHaveCount(0);
- await page.goto(`/projects/${id}`);await expect(page.getByRole("alert")).toContainText("Project not found");await expect(page.getByText("Private account A wording",{exact:true})).toHaveCount(0);
+ await page.goto(`/projects/${id}`);await expect(page.getByRole("main").getByRole("alert")).toContainText("Project not found");await expect(page.getByText("Private account A wording",{exact:true})).toHaveCount(0);
 });
